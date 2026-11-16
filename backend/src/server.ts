@@ -8,7 +8,7 @@ import { Pool } from 'pg';
 import { resolve } from 'node:path';
 import type { Request } from 'express';
 import type { Database } from './database.types.js';
-import progressRouter from './progressHandler.js';  // for pogressHandler.ts
+import progressRouter from './progressHandler.js';
 
 const backendRoot = resolve(import.meta.dirname, '..');
 const projectRoot = resolve(backendRoot, '..');

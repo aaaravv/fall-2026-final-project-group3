@@ -49,7 +49,7 @@ function evaluateProgress(
     mobilityLevel: number,
     alreadyUnlocked: string[]
 ) {
-    const eligibleStretches = stretchRequirements.filter((stretch) => { // eligibleStretches is array of requirements
+    const eligibleStretches = stretchRequirements.filter((stretch) => {
         return (
             totalMinutes >= stretch.requiredMinutes &&
             streakDays >= stretch.requiredStreakDays &&
@@ -78,7 +78,7 @@ router.post('/evaluate', (req, res) => {
         alreadyUnlocked = []
     } = req.body ?? {};
 
-    // Validate user progress information
+    // Validate user progress information.
     if (
         !Number.isInteger(totalMinutes) ||
         !Number.isInteger(streakDays) ||
@@ -90,7 +90,7 @@ router.post('/evaluate', (req, res) => {
         !Array.isArray(alreadyUnlocked) ||
         !alreadyUnlocked.every((id: unknown) => typeof id === 'string')
     ) {
-        res.status(400).json({  // 400 is Bad Message
+        res.status(400).json({  // 400 is Bad Request
             success: false,
             message: 'Invalid progress information.'
         });
