@@ -1,7 +1,71 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import './ProfilePage.css'
 import StretchMilestones from '../Components/StretchMilestones'
+
+const usernameAdjectives = [
+  'Swift', 'Brave', 'Cosmic', 'Lucky', 'Mighty', 'Silent', 'Golden', 'Frosty',
+  'Clever', 'Wild', 'Neon', 'Rapid', 'Happy', 'Calm', 'Epic', 'Bold',
+  'Jade', 'Amber', 'Silver', 'Azure', 'Gentle', 'Bright', 'Sunny', 'Steady',
+  'Nimble', 'Quiet', 'Lunar', 'Solar', 'Vivid', 'Agile', 'Royal', 'Kind',
+]
+
+const usernameNouns = [
+  'Falcon', 'Otter', 'Panda', 'Tiger', 'Wolf', 'Fox', 'Raven', 'Dragon',
+  'Penguin', 'Koala', 'Dolphin', 'Badger', 'Eagle', 'Turtle', 'Bear', 'Lynx',
+  'Hawk', 'Owl', 'Lion', 'Leopard', 'Cheetah', 'Jaguar', 'Puma', 'Cougar',
+  'Rabbit', 'Hare', 'Squirrel', 'Chipmunk', 'Beaver', 'Moose', 'Elk', 'Deer',
+  'Bison', 'Buffalo', 'Rhino', 'Hippo', 'Giraffe', 'Zebra', 'Elephant', 'Camel',
+  'Llama', 'Alpaca', 'Gecko', 'Iguana', 'Chameleon', 'Frog', 'Toad', 'Newt',
+  'Salamander', 'Shark', 'Whale', 'Orca', 'Seal', 'Walrus', 'Narwhal', 'Octopus',
+  'Squid', 'Manta', 'Ray', 'Seahorse', 'Starfish', 'Crab', 'Lobster', 'Butterfly',
+  'Moth', 'Bee', 'Firefly', 'Beetle', 'Cricket', 'Finch', 'Sparrow', 'Robin',
+  'Wren', 'Heron', 'Crane', 'Swan', 'Goose', 'Duck', 'Pelican', 'Puffin',
+  'Toucan', 'Parrot', 'Macaw', 'Peacock', 'Phoenix', 'Griffin', 'Pegasus', 'Unicorn',
+  'Comet', 'Meteor', 'Nova', 'Star', 'Moon', 'Planet', 'Galaxy', 'Voyager',
+  'Ranger', 'Explorer', 'Pilot', 'Captain', 'Summit', 'Canyon', 'River', 'Glacier',
+]
+
+// Shuffle all combinations once, then draw without replacement.
+function createUsernamePool() {
+  const pool = [...new Set(usernameAdjectives.flatMap((adjective) =>
+    usernameNouns.flatMap((noun) => [`${adjective}${noun}`, `${noun}${adjective}`]),
+  ))]
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[pool[i], pool[j]] = [pool[j], pool[i]]
+  }
+  return pool
+}
+
+// Replace these temporary avatars with Raina's image paths when available.
+// Example: { id: 'avatar-01', label: 'Avatar 1', image: '/avatars/avatar-01.png' }
+const avatarOptions = [
+  { id: 'fox', label: 'Fox', emoji: '🦊' },
+  { id: 'panda', label: 'Panda', emoji: '🐼' },
+  { id: 'tiger', label: 'Tiger', emoji: '🐯' },
+  { id: 'bear', label: 'Bear', emoji: '🐻' },
+  { id: 'koala', label: 'Koala', emoji: '🐨' },
+  { id: 'frog', label: 'Frog', emoji: '🐸' },
+  { id: 'rabbit', label: 'Rabbit', emoji: '🐰' },
+  { id: 'penguin', label: 'Penguin', emoji: '🐧' },
+  { id: 'owl', label: 'Owl', emoji: '🦉' },
+  { id: 'lion', label: 'Lion', emoji: '🦁' },
+  { id: 'dog', label: 'Dog', emoji: '🐶' },
+  { id: 'cat', label: 'Cat', emoji: '🐱' },
+  { id: 'monkey', label: 'Monkey', emoji: '🐵' },
+  { id: 'unicorn', label: 'Unicorn', emoji: '🦄' },
+  { id: 'dragon', label: 'Dragon', emoji: '🐲' },
+  { id: 'whale', label: 'Whale', emoji: '🐳' },
+]
+
+// Keep avatar IDs stable so existing saved selections continue to work.
+const developerCollections = [
+  { name: 'Dylan', avatars: avatarOptions.slice(0, 4) },
+  { name: 'Raina', avatars: avatarOptions.slice(4, 8) },
+  { name: 'Aarav', avatars: avatarOptions.slice(8, 12) },
+  { name: 'Hunter', avatars: avatarOptions.slice(12, 16) },
+]
 
 const demoPrograms = [
   {
@@ -9,7 +73,7 @@ const demoPrograms = [
     name: 'Upper body mobility',
     focus: 'Shoulders and upper body',
     sessionsThisWeek: 2,
-    weeklyTarget: 3,
+    weeklyTarget: 3, 
     totalSessions: 6,
     exercises: ['Shoulder stretch', 'Cross-body stretch'],
   },
@@ -24,10 +88,82 @@ const demoPrograms = [
   },
 ]
 
+function ProfileDialog({ children, titleId, onClose }) {
+  const dialogRef = useRef(null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="profile-card profile-modal"
+      aria-labelledby={titleId}
+      onCancel={(event) => { event.preventDefault(); onClose() }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
+    >
+      <div className="profile-modal-content">{children}</div>
+    </dialog>
+  )
+}
+
 function ProfilePage() {
   const [showDemo, setShowDemo] = useState(true)
   const [filter, setFilter] = useState('all')
   const [weeklyTargets, setWeeklyTargets] = useState({})
+  // Temporary browser-only storage until Google OAuth and the database are connected.
+  const [username, setUsername] = useState(
+    () => window.localStorage.getItem('stretchmaster-username') || '',
+  )
+  const [usernamePool, setUsernamePool] = useState(createUsernamePool)
+  const [usernameIndex, setUsernameIndex] = useState(0)
+  const suggestedUsername = usernamePool[usernameIndex]
+  const [draftAvatarId, setDraftAvatarId] = useState('')
+  const [avatarId, setAvatarId] = useState(
+    () => window.localStorage.getItem('stretchmaster-avatar') || '',
+  )
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false)
+
+  const [usernameConfirmOpen, setUsernameConfirmOpen] = useState(false)
+
+  function regenerateUsername() {
+    if (usernameIndex + 1 < usernamePool.length) {
+      setUsernameIndex(usernameIndex + 1)
+    } else {
+      const nextPool = createUsernamePool()
+      if (nextPool[0] === suggestedUsername) {
+        ;[nextPool[0], nextPool[1]] = [nextPool[1], nextPool[0]]
+      }
+      setUsernamePool(nextPool)
+      setUsernameIndex(0)
+    }
+  }
+
+  function confirmUsername() {
+    if (username) return
+    setUsernameConfirmOpen(false)
+    window.localStorage.setItem('stretchmaster-username', suggestedUsername)
+    setUsername(suggestedUsername)
+    openAvatarPicker()
+  }
+
+  function openAvatarPicker() {
+    setDraftAvatarId(avatarId)
+    setAvatarPickerOpen(true)
+  }
+
+  function chooseAvatar(id) {
+    if (!avatarOptions.some((avatar) => avatar.id === id)) return
+    window.localStorage.setItem('stretchmaster-avatar', id)
+    setAvatarId(id)
+    setAvatarPickerOpen(false)
+  }
+
+
+  const selectedAvatar = avatarOptions.find((avatar) => avatar.id === avatarId)
 
   const programs = showDemo
     ? demoPrograms.map((program) => ({
@@ -119,16 +255,126 @@ function ProfilePage() {
         </label>
       </aside>
 
-      <section className="profile-card profile-identity" aria-label="Profile">
-        <div className="profile-avatar" aria-hidden="true">
-          {showDemo ? 'DM' : 'SM'}
-        </div>
+      {!username && (
+        <section className="profile-card username-setup" aria-labelledby="username-setup-title">
+          <h2 id="username-setup-title">Choose your username</h2>
+          <p>
+            Regenerate as many times as you like. Once you confirm your username,
+            you won&apos;t be able to change it.
+          </p>
+          <div className="username-preview" aria-live="polite">
+            <strong key={suggestedUsername} className="username-animated">{suggestedUsername}</strong>
+          </div>
+          <div className="username-actions">
+            <button type="button" className="username-regenerate" onClick={regenerateUsername}>
+              Regenerate
+            </button>
+            <button type="button" className="username-confirm" onClick={() => setUsernameConfirmOpen(true)}>
+              Confirm username
+            </button>
+          </div>
+          <p className="profile-storage-note">
+            Preview: usernames are saved in this browser until account storage is connected.
+          </p>
+        </section>
+      )}
 
-        <div>
-          <h2>{showDemo ? 'Demo member' : 'Your profile'}</h2>
+      {usernameConfirmOpen && !username && (
+        <ProfileDialog titleId="username-confirm-title" onClose={() => setUsernameConfirmOpen(false)}>
+          <h2 id="username-confirm-title">Keep this username?</h2>
+          <p>You are about to confirm <strong>{suggestedUsername}</strong>. You cannot change it later.</p>
+          <div className="username-actions profile-avatar-actions">
+            <button type="button" className="username-regenerate" onClick={() => setUsernameConfirmOpen(false)}>Go back</button>
+            <button type="button" className="username-confirm" onClick={confirmUsername}>Confirm username</button>
+          </div>
+        </ProfileDialog>
+      )}
+
+      <section className="profile-card profile-identity" aria-label="Profile">
+        <div className="profile-avatar-container">
+          <div className="profile-avatar" aria-label={selectedAvatar?.label || 'Default avatar'}>
+            {selectedAvatar?.image ? (
+              <img src={selectedAvatar.image} alt={selectedAvatar.label} />
+            ) : selectedAvatar ? (
+              <span aria-hidden="true">{selectedAvatar.emoji}</span>
+            ) : (
+              <span aria-hidden="true">{username ? username.slice(0, 2).toUpperCase() : 'SM'}</span>
+            )}
+          </div>
+          {username && (
+            <button
+              type="button"
+              className="profile-avatar-edit"
+              aria-label="Edit profile picture"
+              aria-expanded={avatarPickerOpen}
+              aria-controls="profile-avatar-picker"
+              onClick={() => avatarPickerOpen ? setAvatarPickerOpen(false) : openAvatarPicker()}
+            >
+              ✎
+            </button>
+          )}
+        </div>
+        <div className="profile-identity-details">
+          <h2>{username || 'Your profile'}</h2>
           <p>Your stretching progress, all in one place.</p>
+          {username && <span className="profile-member-label">StretchMaster member · Username confirmed</span>}
+          {username && !avatarId && (
+            <button
+              type="button"
+              className="profile-avatar-prompt"
+              onClick={openAvatarPicker}
+            >
+              Choose your profile picture
+            </button>
+          )}
         </div>
       </section>
+
+      {username && avatarPickerOpen && (
+        <ProfileDialog titleId="profile-avatar-picker-title" onClose={() => setAvatarPickerOpen(false)}>
+          <div id="profile-avatar-picker">
+          <div className="profile-avatar-picker-heading">
+            <div>
+              <h2 id="profile-avatar-picker-title">Choose your avatar</h2>
+              <p>Explore our developer collections. You can change your profile picture anytime.</p>
+            </div>
+            <button
+              type="button"
+              className="profile-avatar-close"
+              onClick={() => setAvatarPickerOpen(false)}
+              aria-label="Close profile picture picker"
+            >
+              ×
+            </button>
+          </div>
+          <div className="profile-developer-grid">
+            {developerCollections.map((developer) => (
+              <section className="profile-developer-collection" key={developer.name}>
+                <h3>{developer.name}&apos;s picks</h3>
+                <div className="profile-avatar-grid">
+                  {developer.avatars.map((avatar) => (
+                    <button
+                      type="button"
+                      key={avatar.id}
+                      className={`profile-avatar-option ${avatar.id === draftAvatarId ? 'is-selected' : ''}`}
+                      onClick={() => setDraftAvatarId(avatar.id)}
+                      aria-label={`Choose ${avatar.label} avatar`}
+                      aria-pressed={avatar.id === draftAvatarId}
+                    >
+                      {avatar.image ? <img src={avatar.image} alt="" /> : <span aria-hidden="true">{avatar.emoji}</span>}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+          <div className="username-actions profile-avatar-actions">
+            <button type="button" className="username-regenerate" onClick={() => setAvatarPickerOpen(false)}>Cancel</button>
+            <button type="button" className="username-confirm" disabled={!draftAvatarId} onClick={() => chooseAvatar(draftAvatarId)}>Save avatar</button>
+          </div>
+          </div>
+        </ProfileDialog>
+      )}
 
       <section className="profile-stats" aria-label="Activity summary">
         <div className="profile-card profile-stat">
