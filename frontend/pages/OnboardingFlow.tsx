@@ -1,12 +1,33 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+const React = require('react') as typeof import('react');
+const { useCallback, useEffect, useRef, useState } = React;
+const { useNavigate } = require('react-router-dom') as typeof import('react-router-dom');
 // @ts-ignore CSS imports are handled by the bundler.
-import './OnboardingFlow.css';
+require('./OnboardingFlow.css');
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+const runtimeEnv = (globalThis as typeof globalThis & {
+    process?: { env?: Record<string, string | undefined> };
+}).process?.env ?? {};
+const GOOGLE_CLIENT_ID = runtimeEnv.VITE_GOOGLE_CLIENT_ID;
+const API_BASE_URL = runtimeEnv.VITE_API_BASE_URL;
+const USER_STORAGE_KEY = 'stretchmaster_current_user';
 
 interface GoogleCredentialResponse {
     credential?: string;
+}
+
+function saveCurrentUser(userData: { firstName?: string; stretchability?: string }) {
+    try {
+        const existingRaw = window.localStorage.getItem(USER_STORAGE_KEY);
+        const existing = existingRaw ? JSON.parse(existingRaw) : {};
+        const nextUser = {
+            ...existing,
+            ...(userData.firstName !== undefined ? { firstName: userData.firstName, name: userData.firstName } : {}),
+            ...(userData.stretchability !== undefined ? { stretchability: userData.stretchability } : {}),
+        };
+        window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
+    } catch {
+        // Ignore storage errors
+    }
 }
 
 declare global {
@@ -34,7 +55,8 @@ declare global {
     }
 }
 
-export const OnboardingFlow: React.FC = () => {
+const OnboardingFlow: React.FC = () => {
+    const navigate = useNavigate();
     // Track which step the user is on
     const [step, setStep] = useState<'signup' | 'profile' | 'complete'>('signup');
     const [isSigningIn, setIsSigningIn] = useState(false);
@@ -81,6 +103,7 @@ export const OnboardingFlow: React.FC = () => {
             const googleFirstName = result.user?.firstName;
             if (googleFirstName) {
                 setFormData((current) => ({ ...current, firstName: googleFirstName }));
+                saveCurrentUser({ firstName: googleFirstName });
             }
             setStep('profile');
         } catch (error) {
@@ -202,6 +225,10 @@ export const OnboardingFlow: React.FC = () => {
                 throw new Error(message);
             }
 
+            saveCurrentUser({
+                firstName: formData.firstName,
+                stretchability: formData.stretchability,
+            });
             setStep('complete');
         } catch (error) {
             setProfileError(
@@ -283,7 +310,7 @@ export const OnboardingFlow: React.FC = () => {
                     <div className="step-container">
                         <h2>You're all set, {formData.firstName}! 🎉</h2>
                         <p className="brand-subtitle">Your profile has been saved.</p>
-                        <button className="submit-btn" onClick={() => alert('Entering StretchMaster Dashboard...')}>
+                        <button className="submit-btn" onClick={() => navigate('/home')}>
                             Let's Go
                         </button>
                     </div>

@@ -12,14 +12,12 @@ body {
 .app {
   position: relative;
   z-index: 1;
-
+  width: 100%;
   min-height: 100vh;
-
   display: flex;
-  justify-content: center;
-  align-items: center;
-
-  padding: 40px 20px;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
 }
 
 /* leaderboard */
@@ -143,6 +141,29 @@ body {
 /* add for Leaderboard /\ */
 
 /* add for clubs \/ */
+
+.clubs-page {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  flex: 1;
+  padding: clamp(32px, 5vh, 70px) clamp(20px, 4vw, 64px);
+}
+
+.clubs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: clamp(14px, 2vw, 24px);
+  width: 100%;
+}
+
+.club-leaderboard-page {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  flex: 1;
+  padding: clamp(28px, 4vh, 50px) clamp(20px, 4vw, 64px);
+}
 
 /* club directory */
 
