@@ -1,12 +1,29 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-// @ts-ignore CSS imports are handled by the bundler.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import './OnboardingFlow.css';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+const USER_STORAGE_KEY = 'stretchmaster_current_user';
 
 interface GoogleCredentialResponse {
     credential?: string;
+}
+
+function saveCurrentUser(userData: { firstName?: string; stretchability?: string }) {
+    try {
+        const existingRaw = window.localStorage.getItem(USER_STORAGE_KEY);
+        const existing = existingRaw ? JSON.parse(existingRaw) : {};
+        const nextUser = {
+            ...existing,
+            ...(userData.firstName !== undefined ? { firstName: userData.firstName, name: userData.firstName } : {}),
+            ...(userData.stretchability !== undefined ? { stretchability: userData.stretchability } : {}),
+        };
+        window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
+    } catch {
+        // Ignore storage errors
+    }
 }
 
 declare global {
@@ -34,7 +51,8 @@ declare global {
     }
 }
 
-export const OnboardingFlow: React.FC = () => {
+const OnboardingFlow = () => {
+    const navigate = useNavigate();
     // Track which step the user is on
     const [step, setStep] = useState<'signup' | 'profile' | 'complete'>('signup');
     const [isSigningIn, setIsSigningIn] = useState(false);
@@ -81,6 +99,7 @@ export const OnboardingFlow: React.FC = () => {
             const googleFirstName = result.user?.firstName;
             if (googleFirstName) {
                 setFormData((current) => ({ ...current, firstName: googleFirstName }));
+                saveCurrentUser({ firstName: googleFirstName });
             }
             setStep('profile');
         } catch (error) {
@@ -161,14 +180,14 @@ export const OnboardingFlow: React.FC = () => {
     }, [handleGoogleCredential, step]);
 
     // Handle input changes for the form fields
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setFormData({
             ...formData,
             [e.target.name]: e.target.value
         });
     };
 
-    const handleProfileSubmit = async (e: React.FormEvent) => {
+    const handleProfileSubmit = async (e: FormEvent) => {
         e.preventDefault();
         if (!API_BASE_URL) {
             setProfileError('Profile saving is not configured. Add the backend URL to .env.local and restart the app.');
@@ -202,6 +221,10 @@ export const OnboardingFlow: React.FC = () => {
                 throw new Error(message);
             }
 
+            saveCurrentUser({
+                firstName: formData.firstName,
+                stretchability: formData.stretchability,
+            });
             setStep('complete');
         } catch (error) {
             setProfileError(
@@ -283,7 +306,7 @@ export const OnboardingFlow: React.FC = () => {
                     <div className="step-container">
                         <h2>You're all set, {formData.firstName}! 🎉</h2>
                         <p className="brand-subtitle">Your profile has been saved.</p>
-                        <button className="submit-btn" onClick={() => alert('Entering StretchMaster Dashboard...')}>
+                        <button className="submit-btn" onClick={() => navigate('/home')}>
                             Let's Go
                         </button>
                     </div>
@@ -292,3 +315,5 @@ export const OnboardingFlow: React.FC = () => {
         </div>
     )
 }
+
+export { OnboardingFlow };
