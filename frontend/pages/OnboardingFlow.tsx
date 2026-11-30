@@ -1,14 +1,10 @@
-const React = require('react') as typeof import('react');
-const { useCallback, useEffect, useRef, useState } = React;
-const { useNavigate } = require('react-router-dom') as typeof import('react-router-dom');
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 // @ts-ignore CSS imports are handled by the bundler.
-require('./OnboardingFlow.css');
+import './OnboardingFlow.css';
 
-const runtimeEnv = (globalThis as typeof globalThis & {
-    process?: { env?: Record<string, string | undefined> };
-}).process?.env ?? {};
-const GOOGLE_CLIENT_ID = runtimeEnv.VITE_GOOGLE_CLIENT_ID;
-const API_BASE_URL = runtimeEnv.VITE_API_BASE_URL;
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 const USER_STORAGE_KEY = 'stretchmaster_current_user';
 
 interface GoogleCredentialResponse {
@@ -55,7 +51,7 @@ declare global {
     }
 }
 
-const OnboardingFlow: React.FC = () => {
+export const OnboardingFlow: React.FC = () => {
     const navigate = useNavigate();
     // Track which step the user is on
     const [step, setStep] = useState<'signup' | 'profile' | 'complete'>('signup');
@@ -241,7 +237,7 @@ const OnboardingFlow: React.FC = () => {
         }
     };
 
-    // 
+    //
     return(
         <div className="onboarding-wrapper">
             <div className="onboarding-card">
@@ -272,23 +268,23 @@ const OnboardingFlow: React.FC = () => {
                         {/* Name input field */}
                         <div className="input-group">
                             <label>Name</label>
-                            <input 
-                                type="text" 
-                                name="firstName" 
-                                value={formData.firstName} 
-                                onChange={handleInputChange} 
-                                placeholder="Enter your name" 
-                                required 
+                            <input
+                                type="text"
+                                name="firstName"
+                                value={formData.firstName}
+                                onChange={handleInputChange}
+                                placeholder="Enter your name"
+                                required
                             />
                         </div>
 
                         {/* 1-5 stretch scale */}
                         <div className="input-group">
                             <label>Stretchability (1-5)</label>
-                            <select  
-                                name="stretchability" 
-                                value={formData.stretchability} 
-                                onChange={handleInputChange} 
+                            <select
+                                name="stretchability"
+                                value={formData.stretchability}
+                                onChange={handleInputChange}
                                 className="stretch-select"
                             >
                                 <option value="1">1 - Brick wall(Can't reach shins)</option>
