@@ -1,4 +1,4 @@
-// directory starts with one admin-owned club; members can create more
+// directory starts with one admin-owned club for example so members can create more clubs
 export const clubs = [
   {
     id: 'club-1',
