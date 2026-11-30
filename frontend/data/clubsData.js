@@ -1,10 +1,11 @@
-// 10 clubs to start with, each club has a name, password, and members with ranks and names
-
+// directory starts with one admin-owned club; members can create more
 export const clubs = [
   {
     id: 'club-1',
-    name: 'Computer Science',
-    password: 'cs123',
+    name: 'StretchMaster Community',
+    isAdminClub: true,
+    creatorName: 'StretchMaster Admin',
+    backgroundImage: '',
     members: [
       { rank: 1, name: 'George Washington' },
       { rank: 2, name: 'Hal Jordan' },
@@ -12,36 +13,4 @@ export const clubs = [
       { rank: 4, name: 'Hunter Andrews' },
     ],
   },
-  {
-    id: 'club-2',
-    name: 'Artificial Intelligence',
-    password: 'ai123',
-    members: [
-      { rank: 1, name: 'Hunter Andrews' },
-      { rank: 2, name: 'Lewis Hamilton' },
-      { rank: 3, name: 'Brad Pitt' },
-      { rank: 4, name: 'LeBron James' },
-    ],
-  },
-  {
-    id: 'club-3',
-    name: 'Cybersecurity',
-    password: 'cyber123',
-    members: [
-      { rank: 1, name: 'Harry Potter' },
-      { rank: 2, name: 'Hunter Andrews' },
-      { rank: 3, name: 'George Washington' },
-    ],
-  },
-  ...['Mathematics', 'Engineering', 'Business', 'Gaming', 'Robotics', 'Research', 'Athletics']
-    .map((name, index) => ({
-      id: `club-${index + 4}`,
-      name,
-      password: `club${index + 4}123`,
-      members: [
-        { rank: 1, name: 'George Washington' },
-        { rank: 2, name: 'Hunter Andrews' },
-        { rank: 3, name: 'Lewis Hamilton' },
-      ],
-    })),
 ]

@@ -149,52 +149,548 @@ body {
 .clubs-page {
   position: relative;
   z-index: 1;
-  max-width: 1100px;
+  width: 100%;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 70px 25px;
+  padding: 52px 25px 64px;
+  text-align: left;
 }
 
-.clubs-page h1 {
-  text-align: center;
-  font-size: 2.5rem;
-  letter-spacing: 0.2em;
-  margin-bottom: 45px;
+.clubs-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 30px;
+}
+
+.clubs-eyebrow {
+  margin: 0 0 6px;
+  color: #7c3aed;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.clubs-heading h1 {
+  margin: 6px 0 8px;
+  text-align: left;
+  color: #fff;
+  font-size: clamp(32px, 5vw, 44px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  text-transform: none;
+}
+
+.clubs-brand {
+  margin: 0;
+  color: #c4b5fd;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.clubs-subtitle {
+  color: #d9ddf3;
+  font-size: 0.92rem;
+}
+
+.create-club-button,
+.create-club-submit {
+  border: 0;
+  border-radius: 12px;
+  padding: 13px 20px;
+  background: #6d35d4;
+  color: white;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.create-club-button:hover,
+.create-club-submit:hover {
+  background: #5522b4;
+  transform: translateY(-2px);
 }
 
 .clubs-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
   gap: 18px;
 }
 
 .club-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-  padding: 30px;
-  min-height: 110px;
-
-  background: white;
-  border: 1px solid #ddd;
+  display: block;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e6e2ed;
   border-radius: 18px;
-
-  color: #111;
-  font-size: 1.1rem;
-  font-weight: 700;
-
-  cursor: pointer;
-  transition: 0.2s ease;
+  background: rgba(255, 255, 255, 0.96);
+  color: #1c1824;
+  box-shadow: 0 8px 26px rgba(37, 20, 66, 0.08);
+  font-size: 1rem;
+  cursor: default;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .club-card:hover {
-  background: #111;
-  color: white;
-  transform: translateY(-4px);
+  background: rgba(255, 255, 255, 0.98);
+  color: #1c1824;
+  transform: translateY(-3px);
+  box-shadow: 0 14px 32px rgba(37, 20, 66, 0.13);
 }
 
-.club-arrow {
-  font-size: 1.5rem;
+.club-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 13px;
+}
+
+.club-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.club-owner-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.club-owner-actions button,
+.club-name-edit button {
+  padding: 4px 7px;
+  border: 1px solid #e0d9e9;
+  border-radius: 7px;
+  background: white;
+  color: #675a78;
+  font: inherit;
+  font-size: 0.62rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.club-owner-actions button:last-child {
+  color: #a53d43;
+}
+
+.club-admin-badge {
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: #f0e9fb;
+  color: #6034a0;
+  font-size: 0.6rem;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.club-name-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.club-name-edit input {
+  width: min(100%, 150px);
+  min-width: 80px;
+  padding: 5px 7px;
+  border: 1px solid #d8d1e1;
+  border-radius: 7px;
+  color: #211a2b;
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.club-name-error {
+  margin: 2px 0 5px;
+  color: #b42332;
+  font-size: 0.68rem;
+  font-weight: 650;
+}
+
+.club-card-header h2 {
+  margin: 0 0 3px;
+  color: #241d31;
+  font-size: 1.08rem;
+  line-height: 1.25;
+}
+
+.club-member-count {
+  color: #777181;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.club-join-button {
+  flex: 0 0 auto;
+  border: 1px solid #d5c9f1;
+  border-radius: 9px;
+  padding: 7px 11px;
+  background: #f5f0ff;
+  color: #5a2cba;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.club-join-button:hover:not(:disabled) {
+  background: #e9ddff;
+}
+
+.club-join-button:disabled {
+  border-color: #e5e2e9;
+  background: #f4f3f6;
+  color: #85808d;
+  cursor: default;
+}
+
+.club-spotlight {
+  position: relative;
+  display: flex;
+  min-height: 265px;
+  flex-direction: column;
+  padding: 13px;
+  overflow: hidden;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #34215c, #7045ae 58%, #b67bd6);
+  background-position: center;
+  background-size: cover;
+  color: white;
+}
+
+.club-spotlight-toolbar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.club-spotlight-label {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+}
+
+.club-background-upload {
+  align-self: flex-end;
+  margin-top: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 7px;
+  padding: 4px 7px;
+  background: rgba(20, 14, 33, 0.34);
+  color: white;
+  font-size: 0.63rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.club-name-edit .club-background-upload {
+  align-self: center;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.club-background-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.club-metric-control {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 0 0 122px;
+  width: 122px;
+  height: 27px;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  background: rgba(19, 13, 30, 0.42);
+  color: white;
+  font: inherit;
+  font-size: 0.59rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.club-metric-label {
+  z-index: 1;
+  display: flex;
+  height: 100%;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  text-align: center;
+  transition: color 0.2s ease;
+}
+
+.club-metric-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 999px;
+  background: white;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  transition: transform 0.22s ease;
+}
+
+.club-metric-control.is-streak .club-metric-thumb {
+  transform: translateX(100%);
+}
+
+.club-metric-control:not(.is-streak) .mobility-label,
+.club-metric-control.is-streak .streak-label {
+  color: #4a2c70;
+}
+
+.club-podium {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 5px;
+  padding: 7px 3px 0;
+}
+
+.club-podium-place {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.club-podium-avatar {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  border: 3px solid rgba(255, 255, 255, 0.95);
+  border-radius: 50%;
+  background: #8e74bb;
+  object-fit: cover;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
+}
+
+.place-1 .club-podium-avatar {
+  width: 58px;
+  height: 58px;
+}
+
+.club-podium-name {
+  width: 100%;
+  margin-top: 5px;
+  overflow: hidden;
+  font-size: 0.65rem;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.75);
+  white-space: nowrap;
+}
+
+.club-podium-score {
+  min-height: 16px;
+  font-size: 0.57rem;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.8);
+}
+
+.club-podium-step {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  margin-top: 3px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(233, 222, 255, 0.94));
+  color: #43286a;
+}
+
+.place-1 .club-podium-step {
+  height: 47px;
+  background: linear-gradient(180deg, #ffe9a8, #e5b744);
+}
+
+.place-2 .club-podium-step {
+  height: 34px;
+}
+
+.place-3 .club-podium-step {
+  height: 26px;
+}
+
+.club-podium-medal {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0 3px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+}
+
+.club-podium-medal:focus-visible {
+  outline: 2px solid #6d35d4;
+  outline-offset: -3px;
+  border-radius: 7px;
+}
+
+.club-full-leaderboard ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.club-full-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #8e74bb;
+  object-fit: cover;
+}
+
+.club-no-members {
+  padding: 9px 0;
+  font-size: 0.75rem;
+}
+
+.club-notice {
+  margin: 9px 0 0;
+  color: #5a2cba;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.club-full-leaderboard {
+  padding: 13px 2px 4px;
+}
+
+.club-full-leaderboard h3 {
+  margin: 0 0 7px;
+  color: #292333;
+  font-size: 0.83rem;
+}
+
+.club-full-leaderboard li {
+  display: grid;
+  grid-template-columns: 20px 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  border-bottom: 1px solid #eeeaf2;
+  font-size: 0.72rem;
+}
+
+.club-full-rank {
+  color: #7657a7;
+  font-weight: 800;
+}
+
+.club-full-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.club-full-score {
+  color: #6c6476;
+  font-size: 0.65rem;
+}
+
+.club-expand-button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  padding: 10px 2px 0;
+  border: 0;
+  border-top: 1px solid #eeeaf2;
+  background: transparent;
+  color: #5428aa;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.club-expand-button span {
+  font-size: 1rem;
+}
+
+.clubs-storage-message {
+  margin: -14px 0 18px;
+  color: #a33a2d;
+  font-size: 0.8rem;
+}
+
+.clubs-empty {
+  padding: 45px 20px;
+  border: 1px dashed #cfc6dc;
+  border-radius: 16px;
+  text-align: center;
+}
+
+.clubs-empty h2 {
+  color: #241d31;
+}
+
+.clubs-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  margin-top: 28px;
+  font-size: 0.85rem;
+}
+
+.clubs-pagination button {
+  border: 1px solid #ded5eb;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: white;
+  color: #4c2b7c;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clubs-pagination button:disabled {
+  color: #aaa5b0;
+  cursor: default;
 }
 
 /* password modal */
@@ -267,6 +763,49 @@ body {
   cursor: pointer;
 }
 
+.create-club-modal {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 34px;
+  border-radius: 20px;
+  background: white;
+  color: #211a2b;
+  text-align: left;
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.25);
+}
+
+.create-club-modal h2 {
+  margin: 0 0 4px;
+  color: #211a2b;
+}
+
+.create-club-modal label {
+  font-size: 0.83rem;
+  font-weight: 700;
+}
+
+.create-club-modal input[type="text"] {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #d8d1e1;
+  border-radius: 10px;
+  color: #211a2b;
+  font: inherit;
+}
+
+.create-club-note {
+  color: #716a7a;
+  font-size: 0.78rem;
+}
+
+.create-club-submit {
+  margin-top: 6px;
+}
+
 /* club leaderboard */
 
 .club-leaderboard-page {
@@ -284,13 +823,40 @@ body {
   font-weight: 600;
 }
 
+@media (max-width: 960px) {
+  .clubs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 600px) {
   .clubs-grid {
     grid-template-columns: 1fr;
   }
 
   .clubs-page {
-    padding: 40px 18px;
+    padding: 34px 16px;
+  }
+
+  .clubs-heading {
+    align-items: flex-start;
+  }
+
+  .clubs-heading h1 {
+    font-size: 1.8rem;
+  }
+
+  .clubs-subtitle {
+    max-width: 250px;
+  }
+
+  .create-club-button {
+    padding: 10px 13px;
+    font-size: 0.82rem;
+  }
+
+  .create-club-modal {
+    padding: 28px 22px;
   }
 }
 /* add for clubs /\ */

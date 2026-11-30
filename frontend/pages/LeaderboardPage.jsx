@@ -1,6 +1,6 @@
 import { Leaderboard } from '../Components/Leaderboard'
 
-function LeaderboardPage() {    // Leaderboard page component that renders Leaderboard component
+function LeaderboardPage() {    // leaderboard page component that renders Leaderboard component
   return (
     <main>
       <Leaderboard />

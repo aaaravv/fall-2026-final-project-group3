@@ -20,7 +20,7 @@ function ClubLeaderboardPage() {    // club leaderboard page component that rend
       <Leaderboard
         title={club.name}
         leaderboardData={club.members}
-        currentUser="Hunter Andrews"
+        currentUser="Demo member"
       />
     </main>
   )
