@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import './ProfilePage.css'
 import StretchMilestones from '../Components/StretchMilestones'
+import ProfileLessonProgress from './ProfileLessonProgress'
 
 const usernameAdjectives = [
   'Swift', 'Brave', 'Cosmic', 'Lucky', 'Mighty', 'Silent', 'Golden', 'Frosty',
@@ -550,6 +551,7 @@ function ProfilePage() {
           </div>
         )}
       </section>
+      <ProfileLessonProgress />
       <StretchMilestones showDemo={showDemo} />
     </main>
   )

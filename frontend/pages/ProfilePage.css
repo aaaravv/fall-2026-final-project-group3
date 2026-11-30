@@ -522,3 +522,54 @@
 @media (prefers-reduced-motion: reduce) {
   .username-animated { animation: none; }
 }
+
+
+/* Sprint 4: Recorded stretch lesson progress */
+
+.profile-lesson-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.profile-lesson-metrics > div {
+  padding: 14px;
+  border: 1px solid #e4e4ef;
+  border-radius: 12px;
+  background: #f7f5ff;
+}
+
+.profile-lesson-metrics span {
+  display: block;
+  font-size: 13px;
+  color: #48516a;
+}
+
+.profile-lesson-metrics strong {
+  display: block;
+  margin-top: 4px;
+  color: #4338ca;
+  font-size: 22px;
+}
+
+.profile-lesson-link {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 10px 18px;
+  border-radius: 9px;
+  background: #4338ca;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.profile-lesson-link:hover {
+  background: #3730a3;
+  color: #fff;
+}
+
+.profile-lesson-note {
+  margin-top: 14px;
+  font-size: 12px;
+}
