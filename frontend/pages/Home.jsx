@@ -7,13 +7,24 @@ import {
 } from '../data/stretchLessons'
 import './Home.css'
 
+const LESSON_STORAGE_KEY = 'stretchmaster_lesson_results_v1'
+
+function loadSavedLessonResults() {
+  try {
+    const raw = window.localStorage.getItem(LESSON_STORAGE_KEY)
+    return raw ? JSON.parse(raw) : {}
+  } catch {
+    return {}
+  }
+}
+
 function formatSeconds(ms) {
   return `${(ms / 1000).toFixed(1)}s`
 }
 
 function Home() {
   const [activeLessonId, setActiveLessonId] = useState(null)
-  const [lessonResults, setLessonResults] = useState({})
+  const [lessonResults, setLessonResults] = useState(loadSavedLessonResults)
   const [liveStatus, setLiveStatus] = useState({
     proximity: 0,
     isOnTarget: false,
@@ -120,16 +131,26 @@ function Home() {
       Math.min(100, (stats.peakProximity * 0.55) + (holdRatio + partialBonus) * 45)
     )
 
-    setLessonResults((prev) => ({
-      ...prev,
+    const nextResults = {
+      ...lessonResults,
       [activeLesson.id]: {
+        id: activeLesson.id,
+        title: activeLesson.title,
         completionPct,
         peakProximity: stats.peakProximity,
         totalHoldMs: stats.totalHoldMs,
         onTargetHoldMs: stats.onTargetHoldMs,
         targetHoldSeconds: activeLesson.targetHoldSeconds,
+        completedAt: new Date().toISOString(),
       },
-    }))
+    }
+
+    setLessonResults(nextResults)
+    try {
+      window.localStorage.setItem(LESSON_STORAGE_KEY, JSON.stringify(nextResults))
+    } catch {
+      // Ignore storage quota or privacy-mode errors
+    }
 
     setActiveLessonId(null)
   }

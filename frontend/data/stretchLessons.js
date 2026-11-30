@@ -1,14 +1,14 @@
 export const STRETCH_LESSONS = [
     {
         id: 'hamstring-reach',
-        title: 'Forward Fold',
-        cue: 'Hinge at the hips and reach toward your shins/toes.',
-        image: '/stretches/forward-fold.png',
-        // Hip (23) -> Knee (25) -> Ankle (27)
-        landmarks: [23, 25, 27],
-        startAngle: 170,
-        targetAngle: 115,
-        toleranceDeg: 12,
+        title: 'Hamstring Reach',
+        cue: 'Sit tall with legs straight, then reach forward toward your foot.',
+        image: '/stretches/hamstring-reach.png',
+        // Shoulder (12) -> Hip (24) -> Knee (26)
+        landmarks: [12, 24, 26],
+        startAngle: 95,
+        targetAngle: 45,
+        toleranceDeg: 14,
         targetHoldSeconds: 20,
     },
     {
