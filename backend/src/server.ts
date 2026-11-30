@@ -8,7 +8,7 @@ import { Pool } from 'pg';
 import { resolve } from 'node:path';
 import type { Request } from 'express';
 import type { Database } from './database.types.js';
-import progressRouter from './progressHandler.js';  // for pogressHandler.ts
+import progressRouter from './progressHandler.js';
 
 const backendRoot = resolve(import.meta.dirname, '..');
 const projectRoot = resolve(backendRoot, '..');
@@ -56,7 +56,7 @@ if (isProduction) {
 }
 app.use(cors({ origin: frontendOrigin, credentials: true }));
 app.use(express.json({ limit: '10kb' }));
-app.use('/api/progress', progressRouter);   // for pogressHandler.ts
+app.use('/api/progress', progressRouter);
 
 function getSessionToken(request: Request): string | null {
     const cookieHeader = request.headers.cookie;
@@ -74,47 +74,6 @@ function getSessionToken(request: Request): string | null {
 
 app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
-});
-
-app.get('/api/auth/me', async (req, res, next) => {
-    const sessionToken = getSessionToken(req);
-    if (!sessionToken) {
-        res.status(401).json({ user: null });
-        return;
-    }
-
-    const tokenHash = createHash('sha256').update(sessionToken).digest('hex');
-    try {
-        const session = await db
-            .selectFrom('sessions')
-            .innerJoin('users', 'users.id', 'sessions.user_id')
-            .select(['users.id as userId', 'users.email', 'users.first_name', 'users.stretchability'])
-            .where('sessions.token_hash', '=', tokenHash)
-            .where('sessions.expires_at', '>', new Date())
-            .executeTakeFirst();
-
-        if (!session) {
-            res.clearCookie(sessionCookieName, {
-                httpOnly: true,
-                secure: isProduction,
-                sameSite: isProduction ? 'none' : 'lax',
-                path: '/'
-            });
-            res.status(401).json({ user: null });
-            return;
-        }
-
-        res.status(200).json({
-            user: {
-                id: session.userId,
-                email: session.email,
-                firstName: session.first_name,
-                stretchability: session.stretchability
-            }
-        });
-    } catch (error) {
-        next(error);
-    }
 });
 
 app.post('/api/auth/google', async (req, res, next) => {

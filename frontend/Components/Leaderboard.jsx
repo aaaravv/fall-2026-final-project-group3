@@ -1,5 +1,3 @@
-// import { leaderboardData } from '../data/leaderboardData'
-
 function getRankDisplay(rank) { // medal emojis
   if (rank === 1) return '🥇'
   if (rank === 2) return '🥈'
@@ -8,11 +6,15 @@ function getRankDisplay(rank) { // medal emojis
   return rank
 }
 
-export function Leaderboard() {
+export function Leaderboard({
+  title = 'GENERAL',
+  leaderboardData = [],
+  currentUser = '',
+}) {
   return (
     <div className="leaderboard-container">
       <div className="leaderboard">
-        <h1 className="leaderboard-title">GENERAL</h1>
+        <h1 className="leaderboard-title">{title}</h1>
 
         <div className="leaderboard-header">
           <span>RANK</span>
@@ -20,15 +22,15 @@ export function Leaderboard() {
         </div>
 
         <div className="leaderboard-list">
-          {leaderboardData.map((player) => (    // map through leaderboard data and render each player
+          {leaderboardData.map((player, index) => (
             <div
-              key={player.rank}
+              key={`${player.name}-${index}`}
               className={`leaderboard-row ${
                 player.name === currentUser ? 'current-user' : ''
               }`}
             >
               <span className="rank">
-                {getRankDisplay(player.rank)}
+                {getRankDisplay(player.rank ?? index + 1)}
               </span>
 
               <span className="player-name">

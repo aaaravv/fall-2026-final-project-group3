@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-// @ts-ignore CSS imports are handled by the bundler.
 import './OnboardingFlow.css';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
@@ -51,7 +51,7 @@ declare global {
     }
 }
 
-export const OnboardingFlow: React.FC = () => {
+const OnboardingFlow = () => {
     const navigate = useNavigate();
     // Track which step the user is on
     const [step, setStep] = useState<'checking' | 'signup' | 'profile' | 'complete'>('checking');
@@ -229,14 +229,14 @@ export const OnboardingFlow: React.FC = () => {
     }, [handleGoogleCredential, step]);
 
     // Handle input changes for the form fields
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setFormData({
             ...formData,
             [e.target.name]: e.target.value
         });
     };
 
-    const handleProfileSubmit = async (e: React.FormEvent) => {
+    const handleProfileSubmit = async (e: FormEvent) => {
         e.preventDefault();
         if (!API_BASE_URL) {
             setProfileError('Profile saving is not configured. Add the backend URL to .env.local and restart the app.');
@@ -364,3 +364,5 @@ export const OnboardingFlow: React.FC = () => {
         </div>
     )
 }
+
+export { OnboardingFlow };
