@@ -41,19 +41,27 @@ function createUsernamePool() {
 
 // Replace these temporary avatars with Raina's image paths when available.
 // Example: { id: 'avatar-01', label: 'Avatar 1', image: '/avatars/avatar-01.png' }
+
 const avatarOptions = [
-  { id: 'fox', label: 'Fox', emoji: '🦊' },
-  { id: 'panda', label: 'Panda', emoji: '🐼' },
-  { id: 'tiger', label: 'Tiger', emoji: '🐯' },
-  { id: 'bear', label: 'Bear', emoji: '🐻' },
-  { id: 'koala', label: 'Koala', emoji: '🐨' },
-  { id: 'frog', label: 'Frog', emoji: '🐸' },
-  { id: 'rabbit', label: 'Rabbit', emoji: '🐰' },
-  { id: 'penguin', label: 'Penguin', emoji: '🐧' },
+  // Dylan's collection
+  { id: 'fox', label: 'Car', image: '/avatars/dylan/car.jpg' },
+  { id: 'panda', label: 'Mountains', image: '/avatars/dylan/mountains.jpg' },
+  { id: 'tiger', label: 'Stocks', image: '/avatars/dylan/stocks.jpg' },
+  { id: 'bear', label: 'Wolf', image: '/avatars/dylan/wolf.jpg' },
+
+  // Raina's collection
+  { id: 'koala', label: 'Grass', image: '/avatars/raina/grass.png' },
+  { id: 'frog', label: 'Wildflowers', image: '/avatars/raina/wildflowers.png' },
+  { id: 'rabbit', label: 'Hay', image: '/avatars/raina/hay.png' },
+  { id: 'penguin', label: 'Horse', image: '/avatars/raina/horse.png' },
+
+  // Aarav's collection
   { id: 'owl', label: 'Owl', emoji: '🦉' },
   { id: 'lion', label: 'Lion', emoji: '🦁' },
   { id: 'dog', label: 'Dog', emoji: '🐶' },
   { id: 'cat', label: 'Cat', emoji: '🐱' },
+
+  // Hunter's collection
   { id: 'monkey', label: 'Monkey', emoji: '🐵' },
   { id: 'unicorn', label: 'Unicorn', emoji: '🦄' },
   { id: 'dragon', label: 'Dragon', emoji: '🐲' },
@@ -74,7 +82,7 @@ const demoPrograms = [
     name: 'Upper body mobility',
     focus: 'Shoulders and upper body',
     sessionsThisWeek: 2,
-    weeklyTarget: 3, 
+    weeklyTarget: 3,
     totalSessions: 6,
     exercises: ['Shoulder stretch', 'Cross-body stretch'],
   },
