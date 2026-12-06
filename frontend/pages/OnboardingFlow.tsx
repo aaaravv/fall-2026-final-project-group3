@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-// < Share persisted signup identity with profile and club features
+// share persisted signup identity with profile and club features
 import { saveCurrentUser } from '../data/currentUser.js';
-// > Share persisted signup identity with profile and club features
 import './OnboardingFlow.css';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
@@ -13,7 +12,7 @@ interface GoogleCredentialResponse {
     credential?: string;
 }
 
-// < Persist account identity and profile fields from signup
+// persist account identity and profile fields from signup
 type SavedUserData = {
     id?: string;
     email?: string;
@@ -36,7 +35,7 @@ function saveOnboardingUser(userData: SavedUserData) {
     }
     saveCurrentUser(updates);
 }
-// > Persist account identity and profile fields from signup
+// persist account identity and profile fields from signup
 
 declare global {
     interface Window {
@@ -107,6 +106,7 @@ const OnboardingFlow = () => {
                             stretchability: data.user.stretchability,
                         });
                         // > Restore account identity after returning with an active session
+                        
                         // User is authenticated; check if they already set up their profile
                         if (data.user.stretchability) {
                             navigate('/home', { replace: true });
@@ -164,7 +164,7 @@ const OnboardingFlow = () => {
                 throw new Error(`Sign-in failed (HTTP ${backendResponse.status}). Please try again.`);
             }
 
-            // < Persist the account ID and email returned by authenticated signup
+            // persist account ID and email returned by authenticated signup
             const result: { user?: { id?: string; email?: string; firstName?: string | null } } = await backendResponse.json();
             const googleFirstName = result.user?.firstName;
             if (result.user) {
@@ -173,7 +173,7 @@ const OnboardingFlow = () => {
             if (googleFirstName) {
                 setFormData((current) => ({ ...current, firstName: googleFirstName }));
             }
-            // > Persist the account ID and email returned by authenticated signup
+            // persist account ID and email returned by authenticated signup
             setStep('profile');
         } catch (error) {
             setAuthError(
@@ -294,12 +294,12 @@ const OnboardingFlow = () => {
                 throw new Error(message);
             }
 
-            // < Store the initial mobility level on the signed-in profile
+            // store the initial mobility level on the signed-in profile
             saveOnboardingUser({
                 firstName: formData.firstName,
                 stretchability: Number(formData.stretchability),
             });
-            // > Store the initial mobility level on the signed-in profile
+            // store the initial mobility level on the signed-in profile
             setStep('complete');
         } catch (error) {
             setProfileError(

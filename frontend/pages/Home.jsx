@@ -4,9 +4,9 @@ import {
   STRETCH_LESSONS,
   evaluateStretchFrame,
 } from '../data/stretchLessons'
-// < Keep the account streak current for club rankings
+// keep account streak current for club rankings
 import { getUserStreakDays, readCurrentUser, saveCurrentUser } from '../data/currentUser'
-// > Keep the account streak current for club rankings
+// keep account streak current for club rankings
 import './Home.css'
 
 const LESSON_STORAGE_KEY = 'stretchmaster_lesson_results_v1'
@@ -24,7 +24,7 @@ function formatSeconds(ms) {
   return `${(ms / 1000).toFixed(1)}s`
 }
 
-// < Update profile streak after completed stretching sessions
+// update profile streak after completed stretching sessions
 function recordStretchingDay() {
   const user = readCurrentUser()
   if (!user) return
@@ -44,7 +44,7 @@ function recordStretchingDay() {
 
   saveCurrentUser({ streakDays, lastActiveDate: today })
 }
-// > Update profile streak after completed stretching sessions
+// update profile streak after completed stretching sessions
 
 function Home() {
   const [activeLessonId, setActiveLessonId] = useState(null)
@@ -148,9 +148,9 @@ function Home() {
     if (!activeLesson) return
 
     const stats = sessionStatsRef.current
-    // < Keep the account streak in sync with completed lessons
+    // keep account streak in sync with completed lessons
     if (stats.totalHoldMs > 0) recordStretchingDay()
-    // > Keep the account streak in sync with completed lessons
+    // keep account streak in sync with completed lessons
 
     const targetHoldMs = activeLesson.targetHoldSeconds * 1000
     const holdRatio = Math.min(1, stats.onTargetHoldMs / targetHoldMs)

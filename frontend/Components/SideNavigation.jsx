@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import './SideNavigation.css'
 
+// show primary navigation pages only
 const navigationItems = [
   { label: 'Home', to: '/home' },
   { label: 'Clubs', to: '/clubs' },
@@ -43,22 +44,25 @@ function SideNavigation() {
         aria-hidden={!isOpen}
         inert={!isOpen}
       >
-        <p className="side-navigation-title">Navigate</p>
-        <nav className="side-navigation-links">
-          {navigationItems.map(({ label, to }) => (
-            <NavLink
-              key={to}
-              to={to}
-              onClick={() => setOpenPath(null)}
-              className={({ isActive }) =>
-                `side-navigation-link${isActive ? ' is-active' : ''}`
-              }
-            >
-              {label}
-            </NavLink>
-          ))}
-        </nav>
+        <div className="side-navigation-content">
+          <p className="side-navigation-title">Navigate</p>
+          <nav className="side-navigation-links">
+            {navigationItems.map(({ label, to }) => (
+              <NavLink
+                key={to}
+                to={to}
+                onClick={() => setOpenPath(null)}
+                className={({ isActive }) =>
+                  `side-navigation-link${isActive ? ' is-active' : ''}`
+                }
+              >
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
       </aside>
+      {/* keep the edge-to-toggle control clickable when the menu is closed */}
       <button
         className={`side-navigation-toggle${isOpen ? ' is-open' : ''}`}
         type="button"
@@ -70,14 +74,13 @@ function SideNavigation() {
         <svg
           aria-hidden="true"
           className="side-navigation-toggle-icon"
-          viewBox="0 0 40 56"
+          viewBox="0 0 24 24"
           focusable="false"
         >
           <path
-            className="side-navigation-toggle-shape"
-            d="M0 0h10c2 0 4 1 5.5 2.5l21 22.7c1.6 1.7 1.6 3.9 0 5.6l-21 22.7C14 55 12 56 10 56H0z"
+            className="side-navigation-toggle-arrow"
+            d="M8.5 5.7a1 1 0 0 1 1.6-.8l7.8 6.2a1.2 1.2 0 0 1 0 1.8l-7.8 6.2a1 1 0 0 1-1.6-.8z"
           />
-          <path className="side-navigation-toggle-arrow" d="M14 15 28 28 14 41z" />
         </svg>
       </button>
     </>

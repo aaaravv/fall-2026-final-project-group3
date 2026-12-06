@@ -1,4 +1,3 @@
-// < Load a club's saved members and their latest profile ranking data
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { clubs as starterClubs } from '../data/clubsData'
@@ -12,6 +11,7 @@ import { Leaderboard } from '../Components/Leaderboard'
 
 const CLUBS_STORAGE_KEY = 'stretchmaster.clubs'
 
+// load a club's saved members and their latest profile ranking data
 function readClubs() {
   try {
     const saved = window.localStorage.getItem(CLUBS_STORAGE_KEY)
@@ -61,7 +61,7 @@ function ClubLeaderboardPage() {
         ← Back to Clubs
       </Link>
 
-      {/* // < Rank by either live profile metric */}
+      {/* //rank by either live profile metric */}
       <label>
         Rank by
         <select value={metric} onChange={(event) => setMetric(event.target.value)}>
@@ -69,7 +69,7 @@ function ClubLeaderboardPage() {
           <option value="streakDays">Stretch streak</option>
         </select>
       </label>
-      {/* // > Rank by either live profile metric */}
+      {/* // rank by either live profile metric */}
 
       <Leaderboard
         title={club.name}
@@ -85,4 +85,4 @@ function ClubLeaderboardPage() {
 }
 
 export default ClubLeaderboardPage
-// > Load a club's saved members and their latest profile ranking data
+// load a club's saved members and their latest profile ranking data

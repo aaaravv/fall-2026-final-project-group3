@@ -1,4 +1,4 @@
-// < Shared signed-in profile state
+// shared signed-in profile state, added to create a persistent user experience across features
 const USER_STORAGE_KEY = 'stretchmaster_current_user'
 
 export function readCurrentUser() {
@@ -44,4 +44,4 @@ export function getUserStreakDays(user) {
   const days = Number(user?.streakDays ?? 0)
   return Number.isInteger(days) ? Math.max(0, days) : 0
 }
-// > Shared signed-in profile state
+// shared signed-in profile state

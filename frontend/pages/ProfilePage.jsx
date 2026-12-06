@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { STRETCH_LESSONS } from '../data/stretchLessons'
-// < Bind profile fields to the account shared with clubs and leaderboards
+// bind profile fields to account shared with clubs and leaderboards
 import {
   getUserMobilityLevel,
   getUserStreakDays,
   readCurrentUser,
   saveCurrentUser,
 } from '../data/currentUser'
-// > Bind profile fields to the account shared with clubs and leaderboards
 import './ProfilePage.css'
 import StretchMilestones from '../Components/StretchMilestones'
 import ProfileLessonProgress from './ProfileLessonProgress'
@@ -203,7 +202,7 @@ function ProfilePage() {
   const [filter, setFilter] = useState('all')
   const [weeklyTargets, setWeeklyTargets] = useState({})
   const [storedLessons] = useState(readStoredLessons)
-  // < Use the signed-up profile's name and live leaderboard metrics
+  // use signed-up profile's name and live leaderboard metrics
   const [user, setUser] = useState(readSignedInUser)
   const [mobilityLevel, setMobilityLevel] = useState(() =>
     String(getUserMobilityLevel(readCurrentUser())),
@@ -212,7 +211,7 @@ function ProfilePage() {
     String(getUserStreakDays(readCurrentUser())),
   )
   const [profileNotice, setProfileNotice] = useState('')
-  // > Use the signed-up profile's name and live leaderboard metrics
+  // use signed-up profile's name and live leaderboard metrics
 
   // Temporary browser-only storage until Google OAuth and the database are connected.
   const [username, setUsername] = useState(
@@ -246,13 +245,13 @@ function ProfilePage() {
     setUsernameConfirmOpen(false)
     window.localStorage.setItem('stretchmaster-username', suggestedUsername)
     setUsername(suggestedUsername)
-    // < Keep the confirmed username consistent across profile and clubs
+    // keep confirmed username consistent across profile and clubs
     const updatedUser = saveCurrentUser({
       name: suggestedUsername,
       displayName: suggestedUsername,
     })
     if (updatedUser) setUser(updatedUser)
-    // > Keep the confirmed username consistent across profile and clubs
+    // keep confirmed username consistent across profile and clubs
     openAvatarPicker()
   }
 
@@ -266,14 +265,14 @@ function ProfilePage() {
     if (!avatar) return
     window.localStorage.setItem('stretchmaster-avatar', id)
     setAvatarId(id)
-    // < Share the selected profile image with club leaderboard entries
+    // share selected profile image with club leaderboard entries
     const updatedUser = saveCurrentUser({ profilePicture: avatar.image ?? '' })
     if (updatedUser) setUser(updatedUser)
-    // > Share the selected profile image with club leaderboard entries
+    // share selected profile image with club leaderboard entries
     setAvatarPickerOpen(false)
   }
 
-  // < Save mobility and streak values consumed by each club leaderboard
+  // save mobility and streak values consumed by each club leaderboard
   function saveLeaderboardMetrics(event) {
     event.preventDefault()
     const updatedUser = saveCurrentUser({
@@ -289,7 +288,7 @@ function ProfilePage() {
     setUser(updatedUser)
     setProfileNotice('Mobility and streak saved. Your club ranks are up to date.')
   }
-  // > Save mobility and streak values consumed by each club leaderboard
+  // save mobility and streak values consumed by each club leaderboard
 
   const selectedAvatar = avatarOptions.find((avatar) => avatar.id === avatarId)
   const displayName = username || (user.name !== 'Member' ? user.name : 'Your profile')
@@ -465,7 +464,7 @@ function ProfilePage() {
         </div>
       </section>
 
-      {/* // < Edit the ranking metrics shared with club memberships */}
+      {/* // edi ranking metrics shared with club memberships */}
       <section className="profile-card profile-ranking-metrics" aria-labelledby="leaderboard-metrics-title">
         <div className="profile-section-heading">
           <div>
@@ -499,7 +498,7 @@ function ProfilePage() {
           {profileNotice && <p role="status">{profileNotice}</p>}
         </form>
       </section>
-      {/* // > Edit the ranking metrics shared with club memberships */}
+      {/* // edit ranking metrics shared with club memberships */}
 
       {username && avatarPickerOpen && (
         <ProfileDialog titleId="profile-avatar-picker-title" onClose={() => setAvatarPickerOpen(false)}>
