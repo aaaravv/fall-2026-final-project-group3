@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { STRETCH_LESSONS } from '../data/stretchLessons'
+// < Read and update the same account profile used by club memberships
+import {
+  getUserMobilityLevel,
+  getUserStreakDays,
+  readCurrentUser,
+  saveCurrentUser,
+} from '../data/currentUser'
+// > Read and update the same account profile used by club memberships
 import './ProfilePage.css'
 
 const LESSON_STORAGE_KEY = 'stretchmaster_lesson_results_v1'
-const USER_STORAGE_KEYS = [
-  'stretchmaster_user',
-  'stretchmaster_current_user',
-  'user',
-]
 
 function readStoredLessons() {
   try {
@@ -17,37 +19,6 @@ function readStoredLessons() {
   } catch {
     return {}
   }
-}
-
-function readSignedInUser() {
-  for (const key of USER_STORAGE_KEYS) {
-    try {
-      const raw = window.localStorage.getItem(key)
-      if (!raw) continue
-      const parsed = JSON.parse(raw)
-      if (parsed && typeof parsed === 'object') {
-        const name =
-          parsed.name ||
-          parsed.fullName ||
-          parsed.displayName ||
-          parsed.email ||
-          'Member'
-        return {
-          name,
-          email: parsed.email || '',
-        }
-      }
-      if (typeof parsed === 'string' && parsed.trim()) {
-        return { name: parsed.trim(), email: '' }
-      }
-    } catch {
-      const raw = window.localStorage.getItem(key)
-      if (raw && raw.trim()) {
-        return { name: raw.trim(), email: '' }
-      }
-    }
-  }
-  return { name: 'Member', email: '' }
 }
 
 function getInitials(name = 'Member') {
@@ -68,7 +39,40 @@ function formatSeconds(ms = 0) {
 function ProfilePage() {
   const [filter, setFilter] = useState('all')
   const [storedLessons] = useState(readStoredLessons)
-  const [user] = useState(readSignedInUser)
+  // < Bind profile fields and ranking controls to the saved account
+  const [user, setUser] = useState(() => readCurrentUser() ?? {})
+  const [mobilityLevel, setMobilityLevel] = useState(() =>
+    String(getUserMobilityLevel(readCurrentUser())),
+  )
+  const [streakDays, setStreakDays] = useState(() =>
+    String(getUserStreakDays(readCurrentUser())),
+  )
+  const [profileNotice, setProfileNotice] = useState('')
+  // > Bind profile fields and ranking controls to the saved account
+
+  // < Save leaderboard metrics on the same profile used by club memberships
+  function saveLeaderboardMetrics(event) {
+    event.preventDefault()
+    const updatedUser = saveCurrentUser({
+      mobilityLevel: Number(mobilityLevel),
+      stretchability: Number(mobilityLevel),
+      streakDays: Number(streakDays),
+    })
+    if (!updatedUser) {
+      setProfileNotice('Your profile could not be saved in this browser.')
+      return
+    }
+
+    setUser(updatedUser)
+    setProfileNotice('Mobility and streak saved. Your club ranks are up to date.')
+  }
+  // > Save leaderboard metrics on the same profile used by club memberships
+
+  // < Use saved signup identity in the visible profile
+  const userName =
+    user.name || user.firstName || user.fullName || user.displayName || user.email || 'Member'
+  const userEmail = user.email || ''
+  // > Use saved signup identity in the visible profile
 
   const programs = []
 
@@ -111,35 +115,64 @@ function ProfilePage() {
 
   return (
     <main className="profile-page">
-      {/* Back Arrow to Home */}
-      <Link
-        to="/home"
-        className="home-nav-arrow left-arrow"
-        aria-label="Go to Home"
-      >
-        ←
-      </Link>
-
       <header className="profile-heading">
         <p className="profile-brand">StretchMaster</p>
         <h1>My profile</h1>
         <p>Keep track of your lessons, programs, and weekly progress.</p>
       </header>
 
+      {/* // < Render the signed-up account on its profile page */}
       <section className="profile-card profile-identity" aria-label="Profile">
         <div className="profile-avatar" aria-hidden="true">
-          {getInitials(user.name)}
+          {getInitials(userName)}
         </div>
 
         <div>
-          <h2>{user.name}</h2>
+          <h2>{userName}</h2>
           <p>
-            {user.email
-              ? user.email
+            {userEmail
+              ? userEmail
               : 'Your stretching progress, all in one place.'}
           </p>
         </div>
       </section>
+      {/* // > Render the signed-up account on its profile page */}
+
+      {/* // < Edit the metrics used for club ranking */}
+      <section className="profile-card" aria-labelledby="leaderboard-metrics-title">
+        <div className="profile-section-heading">
+          <div>
+            <h2 id="leaderboard-metrics-title">Club ranking metrics</h2>
+            <p>These values appear on your profile and update your club rankings.</p>
+          </div>
+        </div>
+        <form onSubmit={saveLeaderboardMetrics}>
+          <label>
+            Mobility level
+            <select
+              value={mobilityLevel}
+              onChange={(event) => setMobilityLevel(event.target.value)}
+            >
+              {[1, 2, 3, 4, 5].map((level) => (
+                <option key={level} value={level}>{level} of 5</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Stretch streak (days)
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={streakDays}
+              onChange={(event) => setStreakDays(event.target.value)}
+            />
+          </label>
+          <button type="submit">Save ranking metrics</button>
+          {profileNotice && <p role="status">{profileNotice}</p>}
+        </form>
+      </section>
+      {/* // > Edit the metrics used for club ranking */}
 
       <section className="profile-stats" aria-label="Activity summary">
         <div className="profile-card profile-stat">

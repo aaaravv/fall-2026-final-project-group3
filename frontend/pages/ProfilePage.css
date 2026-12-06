@@ -682,17 +682,6 @@
   .profile-goal-ring {
     justify-self: center;
   }
-
-  .profile-page > .home-nav-arrow {
-    position: static;
-    display: inline-grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    margin-bottom: 18px;
-    transform: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,30 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+// < Share persisted signup identity with profile and club features
+import { saveCurrentUser } from '../data/currentUser.js';
+// > Share persisted signup identity with profile and club features
 import './OnboardingFlow.css';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-const USER_STORAGE_KEY = 'stretchmaster_current_user';
 
 interface GoogleCredentialResponse {
     credential?: string;
 }
 
-function saveCurrentUser(userData: { firstName?: string; stretchability?: string }) {
-    try {
-        const existingRaw = window.localStorage.getItem(USER_STORAGE_KEY);
-        const existing = existingRaw ? JSON.parse(existingRaw) : {};
-        const nextUser = {
-            ...existing,
-            ...(userData.firstName !== undefined ? { firstName: userData.firstName, name: userData.firstName } : {}),
-            ...(userData.stretchability !== undefined ? { stretchability: userData.stretchability } : {}),
-        };
-        window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
-    } catch {
-        // Ignore storage errors
+// < Persist account identity and profile fields from signup
+type SavedUserData = {
+    id?: string;
+    email?: string;
+    firstName?: string | null;
+    stretchability?: number | string;
+};
+
+function saveOnboardingUser(userData: SavedUserData) {
+    const updates: Record<string, string | number> = {};
+    if (userData.id !== undefined) updates.id = userData.id;
+    if (userData.email !== undefined) updates.email = userData.email;
+    if (userData.firstName) {
+        updates.firstName = userData.firstName;
+        updates.name = userData.firstName;
     }
+    if (userData.stretchability !== undefined) {
+        const mobilityLevel = Number(userData.stretchability);
+        updates.stretchability = mobilityLevel;
+        updates.mobilityLevel = mobilityLevel;
+    }
+    saveCurrentUser(updates);
 }
+// > Persist account identity and profile fields from signup
 
 declare global {
     interface Window {
@@ -95,12 +107,16 @@ const OnboardingFlow = () => {
                 throw new Error(`Sign-in failed (HTTP ${backendResponse.status}). Please try again.`);
             }
 
-            const result: { user?: { firstName?: string | null } } = await backendResponse.json();
+            // < Persist the account ID and email returned by authenticated signup
+            const result: { user?: { id?: string; email?: string; firstName?: string | null } } = await backendResponse.json();
             const googleFirstName = result.user?.firstName;
+            if (result.user) {
+                saveOnboardingUser(result.user);
+            }
             if (googleFirstName) {
                 setFormData((current) => ({ ...current, firstName: googleFirstName }));
-                saveCurrentUser({ firstName: googleFirstName });
             }
+            // > Persist the account ID and email returned by authenticated signup
             setStep('profile');
         } catch (error) {
             setAuthError(
@@ -221,10 +237,12 @@ const OnboardingFlow = () => {
                 throw new Error(message);
             }
 
-            saveCurrentUser({
+            // < Store the initial mobility level on the signed-in profile
+            saveOnboardingUser({
                 firstName: formData.firstName,
-                stretchability: formData.stretchability,
+                stretchability: Number(formData.stretchability),
             });
+            // > Store the initial mobility level on the signed-in profile
             setStep('complete');
         } catch (error) {
             setProfileError(

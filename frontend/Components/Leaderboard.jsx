@@ -1,3 +1,4 @@
+// < Highlight leaderboard entries by account identity when available
 function getRankDisplay(rank) { // medal emojis
   if (rank === 1) return '🥇'
   if (rank === 2) return '🥈'
@@ -10,6 +11,7 @@ export function Leaderboard({
   title = 'GENERAL',
   leaderboardData = [],
   currentUser = '',
+  currentUserId = '',
 }) {
   return (
     <div className="leaderboard-container">
@@ -26,7 +28,10 @@ export function Leaderboard({
             <div
               key={`${player.name}-${index}`}
               className={`leaderboard-row ${
-                player.name === currentUser ? 'current-user' : ''
+                (player.userId === currentUserId ||
+                  (!player.userId && player.name === currentUser))
+                  ? 'current-user'
+                  : ''
               }`}
             >
               <span className="rank">
@@ -43,3 +48,4 @@ export function Leaderboard({
     </div>
   )
 }
+// > Highlight leaderboard entries by account identity when available
