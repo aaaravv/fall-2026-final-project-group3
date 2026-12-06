@@ -76,6 +76,47 @@ app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
 });
 
+app.get('/api/auth/me', async (req, res, next) => {
+    const sessionToken = getSessionToken(req);
+    if (!sessionToken) {
+        res.status(401).json({ user: null });
+        return;
+    }
+
+    const tokenHash = createHash('sha256').update(sessionToken).digest('hex');
+    try {
+        const session = await db
+            .selectFrom('sessions')
+            .innerJoin('users', 'users.id', 'sessions.user_id')
+            .select(['users.id as userId', 'users.email', 'users.first_name', 'users.stretchability'])
+            .where('sessions.token_hash', '=', tokenHash)
+            .where('sessions.expires_at', '>', new Date())
+            .executeTakeFirst();
+
+        if (!session) {
+            res.clearCookie(sessionCookieName, {
+                httpOnly: true,
+                secure: isProduction,
+                sameSite: isProduction ? 'none' : 'lax',
+                path: '/'
+            });
+            res.status(401).json({ user: null });
+            return;
+        }
+
+        res.status(200).json({
+            user: {
+                id: session.userId,
+                email: session.email,
+                firstName: session.first_name,
+                stretchability: session.stretchability
+            }
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 app.post('/api/auth/google', async (req, res, next) => {
     const body: unknown = req.body;
     if (

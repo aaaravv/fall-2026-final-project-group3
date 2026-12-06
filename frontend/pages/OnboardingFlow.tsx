@@ -66,7 +66,7 @@ declare global {
 const OnboardingFlow = () => {
     const navigate = useNavigate();
     // Track which step the user is on
-    const [step, setStep] = useState<'signup' | 'profile' | 'complete'>('signup');
+    const [step, setStep] = useState<'checking' | 'signup' | 'profile' | 'complete'>('checking');
     const [isSigningIn, setIsSigningIn] = useState(false);
     const [isSavingProfile, setIsSavingProfile] = useState(false);
     const [authError, setAuthError] = useState('');
@@ -77,6 +77,63 @@ const OnboardingFlow = () => {
         firstName: '',
         stretchability: '3'
     });
+
+    // Check if the user already has an active session
+    useEffect(() => {
+        let isCancelled = false;
+
+        async function checkSession() {
+            if (!API_BASE_URL) {
+                setStep('signup');
+                return;
+            }
+
+            try {
+                const apiBaseUrl = API_BASE_URL.replace(/\/+$/, '');
+                const res = await fetch(`${apiBaseUrl}/api/auth/me`, {
+                    credentials: 'include'
+                });
+
+                if (isCancelled) return;
+
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.user) {
+                        // < Restore account identity after returning with an active session
+                        saveOnboardingUser({
+                            id: String(data.user.id),
+                            email: data.user.email,
+                            firstName: data.user.firstName,
+                            stretchability: data.user.stretchability,
+                        });
+                        // > Restore account identity after returning with an active session
+                        // User is authenticated; check if they already set up their profile
+                        if (data.user.stretchability) {
+                            navigate('/home', { replace: true });
+                            return;
+                        }
+                        if (data.user.firstName) {
+                            setFormData((prev) => ({ ...prev, firstName: data.user.firstName }));
+                        }
+                        setStep('profile');
+                        return;
+                    }
+                }
+            } catch {
+                // If backend is not reached or error occurs, fall back to signup
+            }
+
+            if (!isCancelled) {
+                setStep('signup');
+            }
+        }
+
+        checkSession();
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [navigate]);
 
     const handleGoogleCredential = useCallback(async (response: GoogleCredentialResponse) => {
         if (!response.credential) {
