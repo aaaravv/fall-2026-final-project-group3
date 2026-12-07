@@ -575,3 +575,49 @@
   margin-top: 14px;
   font-size: 12px;
 }
+
+/* // < Style the profile metrics editor */
+.profile-ranking-metrics {
+  margin-bottom: 20px;
+}
+
+.profile-ranking-metrics form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.profile-ranking-metrics label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.profile-ranking-metrics input,
+.profile-ranking-metrics select {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #d8d8ea;
+  border-radius: 9px;
+  background: #fff;
+  color: #202442;
+  font: inherit;
+}
+
+.profile-ranking-metrics button {
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 1px solid #4338ca;
+  border-radius: 9px;
+  background: #4338ca;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.profile-ranking-metrics button:hover {
+  background: #3730a3;
+}
+/* // > Style the profile metrics editor */

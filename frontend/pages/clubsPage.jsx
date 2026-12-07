@@ -1,31 +1,51 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { clubs as starterClubs } from '../data/clubsData'
+import {
+  getCurrentUserId,
+  getUserMobilityLevel,
+  getUserStreakDays,
+  readCurrentUser,
+} from '../data/currentUser'
 
-const CURRENT_USER = 'Demo member'
+// show capped member counts and keep just the expandable club leaderboard
 const CLUBS_PER_PAGE = 15
 const CLUB_MEMBER_LIMIT = 15
 const STORAGE_KEY = 'stretchmaster.clubs'
 const ADMIN_CLUB_ID = 'club-1'
 
-function prepareClubs(clubList) {
+// link club members and owners to signed-in profile
+function prepareClubs(clubList, profile = readCurrentUser() ?? {}) {
+  const profileId = getCurrentUserId(profile)
+  const profileName =
+    profile.name || profile.firstName || profile.fullName || profile.email || 'Member'
   const memberClubs = clubList
-    .filter((club) => !/^club-(?:[2-9]|1[0-5])$/.test(club.id))
-    .filter((club) => !club.isAdminClub || club.id === ADMIN_CLUB_ID)
     .map((club, clubIndex) => ({
     ...club,
     isAdminClub: club.id === ADMIN_CLUB_ID,
     creatorName: club.id === ADMIN_CLUB_ID
       ? 'StretchMaster Admin'
-      : club.creatorName ?? CURRENT_USER,
+      : club.creatorName ?? '',
     backgroundImage: club.backgroundImage ?? '',
-    members: (club.members ?? []).slice(0, CLUB_MEMBER_LIMIT).map((member, memberIndex) => ({
-      ...member,
-      mobilityLevel: member.mobilityLevel
-        ?? Math.max(35, 92 - ((memberIndex * 11 + clubIndex * 4) % 58)),
-      streakDays: member.streakDays
-        ?? Math.max(1, 28 - ((memberIndex * 5 + clubIndex * 2) % 25)),
-    })),
+    members: (club.members ?? []).map((member, memberIndex) => {
+      const isCurrentUser =
+        (profileId && member.userId === profileId) ||
+        (!member.userId && member.name === profileName)
+      return {
+        ...member,
+        ...(isCurrentUser ? {
+          userId: profileId,
+          name: profileName,
+          email: profile.email ?? member.email ?? '',
+          profilePicture: profile.profilePicture ?? member.profilePicture ?? '',
+        } : {}),
+        mobilityLevel: isCurrentUser
+          ? getUserMobilityLevel(profile)
+          : member.mobilityLevel ?? Math.max(1, 5 - ((memberIndex + clubIndex) % 5)),
+        streakDays: isCurrentUser
+          ? getUserStreakDays(profile)
+          : member.streakDays ?? Math.max(0, 28 - ((memberIndex * 5 + clubIndex * 2) % 25)),
+      }
+    }),
     }))
 
   const adminClub = memberClubs.find((club) => club.id === ADMIN_CLUB_ID)
@@ -49,11 +69,11 @@ function prepareClubs(clubList) {
 
   return uniqueClubs
 }
+// link club members and owners to signed-in profile
 
+// keep every club ID while rejecting duplicate names
 function hasDuplicateClubNames(clubList) {
   const eligibleClubs = clubList
-    .filter((club) => !/^club-(?:[2-9]|1[0-5])$/.test(club.id))
-    .filter((club) => !club.isAdminClub || club.id === ADMIN_CLUB_ID)
   const adminClub = eligibleClubs.find((club) => club.id === ADMIN_CLUB_ID)
     ?? starterClubs[0]
   const seenNames = new Set([adminClub.name.trim().toLocaleLowerCase()])
@@ -68,6 +88,7 @@ function hasDuplicateClubNames(clubList) {
     return false
   })
 }
+// keep every club ID while rejecting duplicate names
 
 function getInitials(name) {
   return name
@@ -89,11 +110,12 @@ function getAvatarImage(member) {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
 
-function loadClubState() {
+// refresh active account's club metrics whenever club directory loads
+function loadClubState(profile = readCurrentUser() ?? {}) {
   try {
     const savedClubs = window.localStorage.getItem(STORAGE_KEY)
     if (!savedClubs) {
-      return { clubs: prepareClubs(starterClubs), storageError: '' }
+      return { clubs: prepareClubs(starterClubs, profile), storageError: '' }
     }
 
     const parsedClubs = JSON.parse(savedClubs)
@@ -101,7 +123,7 @@ function loadClubState() {
       throw new TypeError('Saved clubs must be a list.')
     }
 
-    const clubs = prepareClubs(parsedClubs)
+    const clubs = prepareClubs(parsedClubs, profile)
     const removedDuplicateNames = hasDuplicateClubNames(parsedClubs)
     return {
       clubs,
@@ -112,18 +134,25 @@ function loadClubState() {
   } catch (error) {
     console.error('Unable to load saved clubs.', error)
     return {
-      clubs: prepareClubs(starterClubs),
+      clubs: prepareClubs(starterClubs, profile),
       storageError: 'Saved clubs could not be loaded. Showing the starter clubs instead.',
     }
   }
 }
+// refresh active account's club metrics whenever club directory loads
 
 function sortMembers(members, metric) {
   return [...members].sort((first, second) => second[metric] - first[metric])
 }
 
 function ClubsPage() {
-  const [clubState, setClubState] = useState(loadClubState)
+  // resolve account identity used by all membership and ownership actions
+  const profile = readCurrentUser() ?? {}
+  const currentUserId = getCurrentUserId(profile) ?? 'anonymous'
+  const currentUserName =
+    profile.name || profile.firstName || profile.fullName || profile.email || 'Member'
+  const [clubState, setClubState] = useState(() => loadClubState(profile))
+  // resolve account identity used by all membership and ownership actions
   const [currentPage, setCurrentPage] = useState(1)
   const [expandedClubs, setExpandedClubs] = useState({})
   const [clubMetrics, setClubMetrics] = useState({})
@@ -156,11 +185,19 @@ function ClubsPage() {
     }
   }
 
+  // enforce 15-member club limit while retaining profile-linked membership
   function joinClub(club) {
-    const alreadyJoined = club.members.some((member) => member.name === CURRENT_USER)
+    const alreadyJoined = club.members.some((member) =>
+      member.userId === currentUserId ||
+      (!member.userId && member.name === currentUserName))
     if (alreadyJoined) {
       saveClubs(clubs.map((item) => item.id === club.id
-        ? { ...item, members: item.members.filter((member) => member.name !== CURRENT_USER) }
+        ? {
+          ...item,
+          members: item.members.filter((member) =>
+            member.userId !== currentUserId &&
+            (member.userId || member.name !== currentUserName)),
+        }
         : item))
       setNotice({ clubId: club.id, text: 'You left this club.' })
       return
@@ -172,9 +209,12 @@ function ClubsPage() {
     }
 
     const joinedMember = {
-      name: CURRENT_USER,
-      mobilityLevel: 1,
-      streakDays: 0,
+      userId: currentUserId,
+      name: currentUserName,
+      email: profile.email ?? '',
+      profilePicture: profile.profilePicture ?? '',
+      mobilityLevel: getUserMobilityLevel(profile),
+      streakDays: getUserStreakDays(profile),
     }
     saveClubs(clubs.map((item) => item.id === club.id
       ? { ...item, members: [...item.members, joinedMember] }
@@ -195,9 +235,17 @@ function ClubsPage() {
       id: `club-${Date.now()}`,
       name,
       isAdminClub: false,
-      creatorName: CURRENT_USER,
+      creatorId: currentUserId,
+      creatorName: currentUserName,
       backgroundImage: '',
-      members: [{ name: CURRENT_USER, mobilityLevel: 1, streakDays: 0 }],
+      members: [{
+        userId: currentUserId,
+        name: currentUserName,
+        email: profile.email ?? '',
+        profilePicture: profile.profilePicture ?? '',
+        mobilityLevel: getUserMobilityLevel(profile),
+        streakDays: getUserStreakDays(profile),
+      }],
     }
     saveClubs([newClub, ...clubs])
     setCurrentPage(1)
@@ -240,13 +288,17 @@ function ClubsPage() {
   }
 
   function deleteClub(club) {
-    if (club.isAdminClub || club.creatorName !== CURRENT_USER) return
+    if (
+      club.isAdminClub ||
+      (club.creatorId !== currentUserId && club.creatorName !== currentUserName)
+    ) return
     if (!window.confirm(`Delete "${club.name}"? This cannot be undone.`)) return
 
     const remainingClubs = clubs.filter((item) => item.id !== club.id)
     saveClubs(remainingClubs)
     setCurrentPage((page) => Math.min(page, Math.max(1, Math.ceil(remainingClubs.length / CLUBS_PER_PAGE))))
   }
+  // join clubs without a per-club capacity and persist profile-linked ownership
 
   function uploadBackground(clubId, file) { // upload user pictures, functions define type and size fo pictures
     if (!file) return
@@ -288,9 +340,6 @@ function ClubsPage() {
 
   return (
     <main className="clubs-page">
-      <Link to="/home" className="home-nav-arrow right-arrow" aria-label="Go to Home">
-        →
-      </Link>
       <header className="clubs-heading">
         <div>
           <p className="clubs-brand">StretchMaster</p>
@@ -321,7 +370,13 @@ function ClubsPage() {
             const metric = clubMetrics[club.id] ?? 'mobilityLevel'
             const sortedMembers = sortMembers(club.members, metric)
             const leaderboardTop = sortedMembers.slice(0, 3)
-            const isCreator = !club.isAdminClub && club.creatorName === CURRENT_USER
+            // identify active account's membership and creator permissions
+            const isCreator = !club.isAdminClub && (
+              club.creatorId === currentUserId || club.creatorName === currentUserName
+            )
+            const isMember = club.members.some((member) =>
+              member.userId === currentUserId ||
+              (!member.userId && member.name === currentUserName))
             const podiumMembers = [
               leaderboardTop[1] && { member: leaderboardTop[1], rank: 2 },
               leaderboardTop[0] && { member: leaderboardTop[0], rank: 1 },
@@ -378,6 +433,7 @@ function ClubsPage() {
                     {editingClubId === club.id && nameError && (
                       <p className="club-name-error" role="alert">{nameError}</p>
                     )}
+                    {/* // show current club capacity */}
                     <span className="club-member-count">
                       {club.members.length} / {CLUB_MEMBER_LIMIT} members
                     </span>
@@ -387,13 +443,11 @@ function ClubsPage() {
                       type="button"
                       className="club-join-button"
                       onClick={() => joinClub(club)}
-                      disabled={!club.members.some((member) => member.name === CURRENT_USER)
-                        && club.members.length >= CLUB_MEMBER_LIMIT}
+                      disabled={!isMember && club.members.length >= CLUB_MEMBER_LIMIT}
                     >
-                      {club.members.some((member) => member.name === CURRENT_USER)
-                        ? 'Leave'
-                        : 'Join'}
+                      {isMember ? 'Leave' : 'Join'}
                     </button>
+                    {/* // restrict edit and delete controls to the club owner */}
                     {isCreator && editingClubId !== club.id && (
                       <div className="club-owner-actions">
                         <button type="button" onClick={() => startEditingClub(club)}>

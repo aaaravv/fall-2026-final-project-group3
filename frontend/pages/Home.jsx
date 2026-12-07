@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import CameraFeed from '../Components/CameraFeed'
 import {
   STRETCH_LESSONS,
   evaluateStretchFrame,
 } from '../data/stretchLessons'
+// keep account streak current for club rankings
+import { getUserStreakDays, readCurrentUser, saveCurrentUser } from '../data/currentUser'
+// keep account streak current for club rankings
 import './Home.css'
 
 const LESSON_STORAGE_KEY = 'stretchmaster_lesson_results_v1'
@@ -21,6 +23,28 @@ function loadSavedLessonResults() {
 function formatSeconds(ms) {
   return `${(ms / 1000).toFixed(1)}s`
 }
+
+// update profile streak after completed stretching sessions
+function recordStretchingDay() {
+  const user = readCurrentUser()
+  if (!user) return
+
+  const today = new Date().toISOString().slice(0, 10)
+  if (user.lastActiveDate === today) return
+
+  const previousDate = user.lastActiveDate
+    ? new Date(`${user.lastActiveDate}T00:00:00.000Z`)
+    : null
+  const todayDate = new Date(`${today}T00:00:00.000Z`)
+  const daysSincePrevious = previousDate
+    ? Math.round((todayDate - previousDate) / 86_400_000)
+    : null
+  const streakDays =
+    daysSincePrevious === 1 ? getUserStreakDays(user) + 1 : 1
+
+  saveCurrentUser({ streakDays, lastActiveDate: today })
+}
+// update profile streak after completed stretching sessions
 
 function Home() {
   const [activeLessonId, setActiveLessonId] = useState(null)
@@ -124,6 +148,10 @@ function Home() {
     if (!activeLesson) return
 
     const stats = sessionStatsRef.current
+    // keep account streak in sync with completed lessons
+    if (stats.totalHoldMs > 0) recordStretchingDay()
+    // keep account streak in sync with completed lessons
+
     const targetHoldMs = activeLesson.targetHoldSeconds * 1000
     const holdRatio = Math.min(1, stats.onTargetHoldMs / targetHoldMs)
     const partialBonus = Math.min(1, stats.totalHoldMs / targetHoldMs) * 0.25
@@ -161,15 +189,6 @@ function Home() {
         activeLesson ? 'home-container--focus' : ''
       }`}
     >
-      {/* Left Arrow Button -> Clubs */}
-      <Link
-        to="/clubs"
-        className="home-nav-arrow left-arrow"
-        aria-label="Go to Clubs"
-      >
-        ←
-      </Link>
-
       {/* Left Column: Stretch Lesson Cards */}
       <aside className="home-sidebar left-sidebar">
         <h2>Lessons</h2>
@@ -277,15 +296,6 @@ function Home() {
           })}
         </div>
       </aside>
-
-      {/* Right Arrow Button -> Profile */}
-      <Link
-        to="/profile"
-        className="home-nav-arrow right-arrow"
-        aria-label="Go to Profile"
-      >
-        →
-      </Link>
     </main>
   )
 }

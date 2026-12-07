@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { STRETCH_LESSONS } from '../data/stretchLessons'
+// bind profile fields to account shared with clubs and leaderboards
+import {
+  getUserMobilityLevel,
+  getUserStreakDays,
+  readCurrentUser,
+  saveCurrentUser,
+} from '../data/currentUser'
 import './ProfilePage.css'
 import StretchMilestones from '../Components/StretchMilestones'
 import ProfileLessonProgress from './ProfileLessonProgress'
@@ -57,6 +64,20 @@ function readStoredLessons() {
 }
 
 function readSignedInUser() {
+  const currentUser = readCurrentUser()
+  if (currentUser) {
+    return {
+      ...currentUser,
+      name:
+        currentUser.name ||
+        currentUser.fullName ||
+        currentUser.displayName ||
+        currentUser.firstName ||
+        currentUser.email ||
+        'Member',
+    }
+  }
+
   for (const key of USER_STORAGE_KEYS) {
     try {
       const raw = window.localStorage.getItem(key)
@@ -181,7 +202,16 @@ function ProfilePage() {
   const [filter, setFilter] = useState('all')
   const [weeklyTargets, setWeeklyTargets] = useState({})
   const [storedLessons] = useState(readStoredLessons)
-  const [user] = useState(readSignedInUser)
+  // use signed-up profile's name and live leaderboard metrics
+  const [user, setUser] = useState(readSignedInUser)
+  const [mobilityLevel, setMobilityLevel] = useState(() =>
+    String(getUserMobilityLevel(readCurrentUser())),
+  )
+  const [streakDays, setStreakDays] = useState(() =>
+    String(getUserStreakDays(readCurrentUser())),
+  )
+  const [profileNotice, setProfileNotice] = useState('')
+  // use signed-up profile's name and live leaderboard metrics
 
   // Temporary browser-only storage until Google OAuth and the database are connected.
   const [username, setUsername] = useState(
@@ -215,6 +245,13 @@ function ProfilePage() {
     setUsernameConfirmOpen(false)
     window.localStorage.setItem('stretchmaster-username', suggestedUsername)
     setUsername(suggestedUsername)
+    // keep confirmed username consistent across profile and clubs
+    const updatedUser = saveCurrentUser({
+      name: suggestedUsername,
+      displayName: suggestedUsername,
+    })
+    if (updatedUser) setUser(updatedUser)
+    // keep confirmed username consistent across profile and clubs
     openAvatarPicker()
   }
 
@@ -224,11 +261,34 @@ function ProfilePage() {
   }
 
   function chooseAvatar(id) {
-    if (!avatarOptions.some((avatar) => avatar.id === id)) return
+    const avatar = avatarOptions.find((option) => option.id === id)
+    if (!avatar) return
     window.localStorage.setItem('stretchmaster-avatar', id)
     setAvatarId(id)
+    // share selected profile image with club leaderboard entries
+    const updatedUser = saveCurrentUser({ profilePicture: avatar.image ?? '' })
+    if (updatedUser) setUser(updatedUser)
+    // share selected profile image with club leaderboard entries
     setAvatarPickerOpen(false)
   }
+
+  // save mobility and streak values consumed by each club leaderboard
+  function saveLeaderboardMetrics(event) {
+    event.preventDefault()
+    const updatedUser = saveCurrentUser({
+      mobilityLevel: Number(mobilityLevel),
+      stretchability: Number(mobilityLevel),
+      streakDays: Number(streakDays),
+    })
+    if (!updatedUser) {
+      setProfileNotice('Your profile could not be saved in this browser.')
+      return
+    }
+
+    setUser(updatedUser)
+    setProfileNotice('Mobility and streak saved. Your club ranks are up to date.')
+  }
+  // save mobility and streak values consumed by each club leaderboard
 
   const selectedAvatar = avatarOptions.find((avatar) => avatar.id === avatarId)
   const displayName = username || (user.name !== 'Member' ? user.name : 'Your profile')
@@ -403,6 +463,42 @@ function ProfilePage() {
           )}
         </div>
       </section>
+
+      {/* // edi ranking metrics shared with club memberships */}
+      <section className="profile-card profile-ranking-metrics" aria-labelledby="leaderboard-metrics-title">
+        <div className="profile-section-heading">
+          <div>
+            <h2 id="leaderboard-metrics-title">Club ranking metrics</h2>
+            <p>These values appear on your profile and update your club rankings.</p>
+          </div>
+        </div>
+        <form onSubmit={saveLeaderboardMetrics}>
+          <label>
+            Mobility level
+            <select
+              value={mobilityLevel}
+              onChange={(event) => setMobilityLevel(event.target.value)}
+            >
+              {[1, 2, 3, 4, 5].map((level) => (
+                <option key={level} value={level}>{level} of 5</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Stretch streak (days)
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={streakDays}
+              onChange={(event) => setStreakDays(event.target.value)}
+            />
+          </label>
+          <button type="submit">Save ranking metrics</button>
+          {profileNotice && <p role="status">{profileNotice}</p>}
+        </form>
+      </section>
+      {/* // edit ranking metrics shared with club memberships */}
 
       {username && avatarPickerOpen && (
         <ProfileDialog titleId="profile-avatar-picker-title" onClose={() => setAvatarPickerOpen(false)}>

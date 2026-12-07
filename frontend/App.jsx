@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AnimatedBackground } from './Components/AnimatedBackground'
+import SideNavigation from './Components/SideNavigation'
 import { OnboardingFlow } from './pages/OnboardingFlow'
 import './App.css'
 import ClubLeaderboardPage from './pages/clubLeaderboardPage'
@@ -12,6 +13,7 @@ function App() {
   return (
     <BrowserRouter>
       <AnimatedBackground />
+      <SideNavigation />
       <Routes>
         <Route path="/" element={<OnboardingFlow />} />
         <Route path="/home" element={<Home />} />
