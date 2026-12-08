@@ -198,7 +198,6 @@ function ProfileDialog({ children, titleId, onClose }) {
 }
 
 function ProfilePage() {
-  const [showDemo, setShowDemo] = useState(true)
   const [filter, setFilter] = useState('all')
   const [weeklyTargets, setWeeklyTargets] = useState({})
   const [storedLessons] = useState(readStoredLessons)
@@ -297,12 +296,10 @@ function ProfilePage() {
     return STRETCH_LESSONS.filter((lesson) => storedLessons[lesson.id]).length
   }, [storedLessons])
 
-  const programs = showDemo
-    ? demoPrograms.map((program) => ({
-        ...program,
-        weeklyTarget: weeklyTargets[program.id] ?? program.weeklyTarget,
-      }))
-    : []
+  const programs = demoPrograms.map((program) => ({
+    ...program,
+    weeklyTarget: weeklyTargets[program.id] ?? program.weeklyTarget,
+  }))
 
   function updateWeeklyTarget(programId, value) {
     const target = Number(value)
@@ -364,26 +361,6 @@ function ProfilePage() {
         <h1>My profile</h1>
         <p>Keep track of your lessons, programs, and weekly progress.</p>
       </header>
-
-      <aside className="profile-preview" aria-label="Preview controls">
-        <div>
-          <strong>Profile preview</strong>
-          <p>
-            {showDemo
-              ? 'Sample activity. Goal changes reset when you leave or refresh this page.'
-              : 'Showing how the page looks before activity is available.'}
-          </p>
-        </div>
-
-        <label className="profile-demo-toggle">
-          <input
-            type="checkbox"
-            checked={showDemo}
-            onChange={(event) => setShowDemo(event.target.checked)}
-          />
-          Show sample data
-        </label>
-      </aside>
 
       {!username && (
         <section className="profile-card username-setup" aria-labelledby="username-setup-title">
@@ -605,15 +582,13 @@ function ProfilePage() {
               Each program counts toward its own weekly target.
             </p>
 
-            {showDemo && (
-              <button
+            <button
                 type="button"
                 className="profile-reset-goals"
                 onClick={() => setWeeklyTargets({})}
               >
                 Reset sample goals
               </button>
-            )}
           </div>
         </div>
       </section>
@@ -721,7 +696,7 @@ function ProfilePage() {
         )}
       </section>
       <ProfileLessonProgress />
-      <StretchMilestones showDemo={showDemo} />
+      <StretchMilestones showDemo={false} />
     </main>
   )
 }

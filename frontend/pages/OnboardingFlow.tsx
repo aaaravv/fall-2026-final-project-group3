@@ -1,41 +1,34 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ChangeEvent, FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-// share persisted signup identity with profile and club features
-import { saveCurrentUser } from '../data/currentUser.js';
-import './OnboardingFlow.css';
+const React = require('react') as typeof import('react');
+const { useCallback, useEffect, useRef, useState } = React;
+const { useNavigate } = require('react-router-dom') as typeof import('react-router-dom');
+// @ts-ignore CSS imports are handled by the bundler.
+require('./OnboardingFlow.css');
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+const runtimeEnv = (globalThis as typeof globalThis & {
+    process?: { env?: Record<string, string | undefined> };
+}).process?.env ?? {};
+const GOOGLE_CLIENT_ID = runtimeEnv.VITE_GOOGLE_CLIENT_ID;
+const API_BASE_URL = runtimeEnv.VITE_API_BASE_URL;
+const USER_STORAGE_KEY = 'stretchmaster_current_user';
 
 interface GoogleCredentialResponse {
     credential?: string;
 }
 
-// persist account identity and profile fields from signup
-type SavedUserData = {
-    id?: string;
-    email?: string;
-    firstName?: string | null;
-    stretchability?: number | string;
-};
-
-function saveOnboardingUser(userData: SavedUserData) {
-    const updates: Record<string, string | number> = {};
-    if (userData.id !== undefined) updates.id = userData.id;
-    if (userData.email !== undefined) updates.email = userData.email;
-    if (userData.firstName) {
-        updates.firstName = userData.firstName;
-        updates.name = userData.firstName;
+function saveCurrentUser(userData: { firstName?: string; stretchability?: string }) {
+    try {
+        const existingRaw = window.localStorage.getItem(USER_STORAGE_KEY);
+        const existing = existingRaw ? JSON.parse(existingRaw) : {};
+        const nextUser = {
+            ...existing,
+            ...(userData.firstName !== undefined ? { firstName: userData.firstName, name: userData.firstName } : {}),
+            ...(userData.stretchability !== undefined ? { stretchability: userData.stretchability } : {}),
+        };
+        window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
+    } catch {
+        // Ignore storage errors
     }
-    if (userData.stretchability !== undefined) {
-        const mobilityLevel = Number(userData.stretchability);
-        updates.stretchability = mobilityLevel;
-        updates.mobilityLevel = mobilityLevel;
-    }
-    saveCurrentUser(updates);
 }
-// persist account identity and profile fields from signup
 
 declare global {
     interface Window {
@@ -98,15 +91,6 @@ const OnboardingFlow = () => {
                 if (res.ok) {
                     const data = await res.json();
                     if (data.user) {
-                        // < Restore account identity after returning with an active session
-                        saveOnboardingUser({
-                            id: String(data.user.id),
-                            email: data.user.email,
-                            firstName: data.user.firstName,
-                            stretchability: data.user.stretchability,
-                        });
-                        // > Restore account identity after returning with an active session
-                        
                         // User is authenticated; check if they already set up their profile
                         if (data.user.stretchability) {
                             navigate('/home', { replace: true });
@@ -164,16 +148,12 @@ const OnboardingFlow = () => {
                 throw new Error(`Sign-in failed (HTTP ${backendResponse.status}). Please try again.`);
             }
 
-            // persist account ID and email returned by authenticated signup
-            const result: { user?: { id?: string; email?: string; firstName?: string | null } } = await backendResponse.json();
+            const result: { user?: { firstName?: string | null } } = await backendResponse.json();
             const googleFirstName = result.user?.firstName;
-            if (result.user) {
-                saveOnboardingUser(result.user);
-            }
             if (googleFirstName) {
                 setFormData((current) => ({ ...current, firstName: googleFirstName }));
+                saveCurrentUser({ firstName: googleFirstName });
             }
-            // persist account ID and email returned by authenticated signup
             setStep('profile');
         } catch (error) {
             setAuthError(
@@ -253,14 +233,14 @@ const OnboardingFlow = () => {
     }, [handleGoogleCredential, step]);
 
     // Handle input changes for the form fields
-    const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const handleInputChange = (e: import('react').ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setFormData({
             ...formData,
             [e.target.name]: e.target.value
         });
     };
 
-    const handleProfileSubmit = async (e: FormEvent) => {
+    const handleProfileSubmit = async (e: import('react').FormEvent) => {
         e.preventDefault();
         if (!API_BASE_URL) {
             setProfileError('Profile saving is not configured. Add the backend URL to .env.local and restart the app.');
@@ -294,12 +274,10 @@ const OnboardingFlow = () => {
                 throw new Error(message);
             }
 
-            // store the initial mobility level on the signed-in profile
-            saveOnboardingUser({
+            saveCurrentUser({
                 firstName: formData.firstName,
-                stretchability: Number(formData.stretchability),
+                stretchability: formData.stretchability,
             });
-            // store the initial mobility level on the signed-in profile
             setStep('complete');
         } catch (error) {
             setProfileError(
@@ -391,4 +369,4 @@ const OnboardingFlow = () => {
     )
 }
 
-export { OnboardingFlow };
+module.exports = { OnboardingFlow };
