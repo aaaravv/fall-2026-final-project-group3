@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { STRETCH_LESSONS } from '../data/stretchLessons'
 // bind profile fields to account shared with clubs and leaderboards
 import {
@@ -20,11 +20,37 @@ const USER_STORAGE_KEYS = [
 ]
 
 const usernameAdjectives = [
-  'Swift', 'Brave', 'Cosmic', 'Lucky', 'Mighty', 'Silent', 'Golden', 'Frosty',
+ 'Swift', 'Brave', 'Cosmic', 'Lucky', 'Mighty', 'Silent', 'Golden', 'Frosty',
   'Clever', 'Wild', 'Neon', 'Rapid', 'Happy', 'Calm', 'Epic', 'Bold',
   'Jade', 'Amber', 'Silver', 'Azure', 'Gentle', 'Bright', 'Sunny', 'Steady',
   'Nimble', 'Quiet', 'Lunar', 'Solar', 'Vivid', 'Agile', 'Royal', 'Kind',
-]
+  'Fierce', 'Electric', 'Velvet', 'Crimson', 'Cobalt', 'Emerald', 'Obsidian', 'Astral',
+  'Zesty', 'Turbo', 'Hyper', 'Witty', 'Sly', 'Daring', 'Fearless', 'Jolly',
+  'Breezy', 'Crisp', 'Mellow', 'Snappy', 'Plucky', 'Valiant', 'Radiant', 'Mystic',
+  'Phantom', 'Shadow', 'Thunder', 'Stormy', 'Misty', 'Coral', 'Violet', 'Indigo',
+  'Scarlet', 'Ivory', 'Bronze', 'Platinum', 'Copper', 'Steel', 'Titanium', 'Dapper',
+  'Fancy', 'Groovy', 'Funky', 'Chill', 'Cozy', 'Lively', 'Peppy', 'Perky',
+  'Chipper', 'Spunky', 'Gutsy', 'Hardy', 'Sturdy', 'Tough', 'Rugged', 'Sleek',
+  'Smooth', 'Sharp', 'Keen', 'Slick', 'Flashy', 'Snazzy', 'Classy', 'Noble',
+  'Gallant', 'Heroic', 'Loyal', 'True', 'Honest', 'Cheerful', 'Gleeful', 'Upbeat',
+  'Bouncy', 'Spry', 'Fleet', 'Brisk', 'Zippy', 'Starlit', 'Moonlit', 'Sunlit',
+  'Dewy', 'Frosted', 'Icy', 'Blazing', 'Fiery', 'Smoky', 'Earthy', 'Oceanic',
+  'Alpine', 'Desert', 'Tropical', 'Arctic', 'Nordic', 'Celtic', 'Spartan', 'Trojan',
+  'Titan', 'Apex', 'Prime', 'Ultra', 'Mega', 'Super', 'Omega', 'Alpha',
+  'Zen', 'Serene', 'Tranquil', 'Placid', 'Peaceful', 'Dreamy', 'Airy', 'Cloudy',
+  'Windy', 'Gusty', 'Rainy', 'Snowy', 'Sunny', 'Dawn', 'Dusk', 'Twilight',
+  'Midnight', 'Nocturnal', 'Celestial', 'Nebular', 'Galactic', 'Stellar', 'Orbital', 'Quantum',
+  'Atomic', 'Sonic', 'Kinetic', 'Dynamic', 'Static', 'Magnetic', 'Plasma', 'Laser',
+  'Cyber', 'Pixel', 'Retro', 'Vintage', 'Classic', 'Modern', 'Future', 'Timeless',
+  'Ancient', 'Mythic', 'Fabled', 'Legendary', 'Grand', 'Majestic', 'Regal', 'Sovereign',
+  'Imperial', 'Baron', 'Knightly', 'Valorous', 'Stalwart', 'Dauntless', 'Intrepid', 'Resolute',
+  'Tenacious', 'Fierce', 'Savage', 'Untamed', 'Feral', 'Primal', 'Rogue', 'Maverick',
+  'Rebel', 'Outlaw', 'Nomad', 'Wandering', 'Roaming', 'Drifting', 'Soaring', 'Gliding',
+  'Diving', 'Leaping', 'Bounding', 'Sprinting', 'Dashing', 'Rushing', 'Surging', 'Roaring',
+  'Howling', 'Prowling', 'Stalking', 'Lurking', 'Hidden', 'Secret', 'Stealthy', 'Covert',
+  'Cryptic', 'Enigmatic', 'Arcane', 'Runic', 'Eldritch', 'Eerie', 'Spooky', 'Spectral',
+  'Ghostly', 'Hollow', 'Sunken', 'Deep', 'Abyssal', 'Tidal', 'Coastal', 'Riverine',
+].map((s) => s.trim().replace(/^./, (c) => c.toUpperCase()))
 
 const usernameNouns = [
   'Falcon', 'Otter', 'Panda', 'Tiger', 'Wolf', 'Fox', 'Raven', 'Dragon',
@@ -40,7 +66,33 @@ const usernameNouns = [
   'Toucan', 'Parrot', 'Macaw', 'Peacock', 'Phoenix', 'Griffin', 'Pegasus', 'Unicorn',
   'Comet', 'Meteor', 'Nova', 'Star', 'Moon', 'Planet', 'Galaxy', 'Voyager',
   'Ranger', 'Explorer', 'Pilot', 'Captain', 'Summit', 'Canyon', 'River', 'Glacier',
-]
+  'Wolverine', 'Weasel', 'Ferret', 'Stoat', 'Mink', 'Marten', 'Raccoon', 'Opossum',
+  'Armadillo', 'Porcupine', 'Hedgehog', 'Kangaroo', 'Wallaby', 'Wombat', 'Platypus', 'Sloth',
+  'Anteater', 'Pangolin', 'Meerkat', 'Mongoose', 'Jackal', 'Coyote', 'Hyena', 'Bobcat',
+  'Ocelot', 'Caracal', 'Serval', 'Panther', 'Mastiff', 'Husky', 'Samoyed', 'Shiba',
+  'Corgi', 'Beagle', 'Collie', 'Terrier', 'Whippet', 'Greyhound', 'Crow', 'Magpie',
+  'Jay', 'Kingfisher', 'Albatross', 'Condor', 'Vulture', 'Osprey', 'Kestrel', 'Woodpecker',
+  'Hummingbird', 'Flamingo', 'Stork', 'Ibis', 'Spoonbill', 'Loon', 'Grebe', 'Tortoise',
+  'Terrapin', 'Basilisk', 'Komodo', 'Skink', 'Axolotl', 'Sturgeon', 'Marlin', 'Barracuda',
+  'Piranha', 'Swordfish', 'Nebula', 'Orbit', 'Eclipse', 'Solstice', 'Equinox', 'Zenith',
+  'Horizon', 'Vortex', 'Cascade', 'Rapids', 'Lagoon', 'Fjord', 'Tundra', 'Meadow',
+  'Prairie', 'Savanna', 'Volcano', 'Geyser', 'Avalanche', 'Monsoon', 'Cyclone', 'Tempest',
+  'Zephyr', 'Breeze', 'Gale', 'Blizzard', 'Hailstorm', 'Thunderbolt', 'Lightning', 'Aurora',
+  'Mirage', 'Oasis', 'Dune', 'Mesa', 'Plateau', 'Ridge', 'Peak', 'Crest',
+  'Crag', 'Cliff', 'Cavern', 'Grotto', 'Hollow', 'Grove', 'Thicket', 'Timber',
+  'Redwood', 'Sequoia', 'Cedar', 'Cypress', 'Willow', 'Aspen', 'Birch', 'Maple',
+  'Oak', 'Pine', 'Spruce', 'Fir', 'Bamboo', 'Lotus', 'Orchid', 'Thistle',
+  'Fern', 'Moss', 'Lichen', 'Acorn', 'Pebble', 'Boulder', 'Granite', 'Quartz',
+  'Onyx', 'Opal', 'Topaz', 'Sapphire', 'Ruby', 'Garnet', 'Jasper', 'Agate',
+  'Flint', 'Obsidian', 'Cobalt', 'Sentinel', 'Guardian', 'Warden', 'Knight', 'Paladin',
+  'Archer', 'Hunter', 'Tracker', 'Scout', 'Pathfinder', 'Pioneer', 'Mariner', 'Sailor',
+  'Navigator', 'Skipper', 'Admiral', 'Corsair', 'Privateer', 'Buccaneer', 'Viking', 'Spartan',
+  'Samurai', 'Ronin', 'Shogun', 'Ninja', 'Monk', 'Sage', 'Oracle', 'Druid',
+  'Wizard', 'Sorcerer', 'Alchemist', 'Artisan', 'Smith', 'Forger', 'Tinker', 'Builder',
+  'Strider', 'Sprinter', 'Vaulter', 'Climber', 'Diver', 'Swimmer', 'Surfer', 'Skater',
+  'Rider', 'Jumper', 'Leaper', 'Glider', 'Runner', 'Hiker', 'Mountaineer', 'Explorer',
+].map((s) => s.trim().replace(/^./, (c) => c.toUpperCase()))
+
 
 // Shuffle all combinations once, then draw without replacement.
 function createUsernamePool() {
@@ -197,12 +249,40 @@ function ProfileDialog({ children, titleId, onClose }) {
   )
 }
 
+// > Profile page component
 function ProfilePage() {
   const [filter, setFilter] = useState('all')
   const [weeklyTargets, setWeeklyTargets] = useState({})
   const [storedLessons] = useState(readStoredLessons)
   // use signed-up profile's name and live leaderboard metrics
   const [user, setUser] = useState(readSignedInUser)
+  // Navigation hook for programmatic routing
+  const navigate = useNavigate()
+
+    async function handleLogout() {
+      try {
+        const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '')
+        if (apiBaseUrl) {
+          await fetch(`${apiBaseUrl}/api/auth/logout`, {
+            method: 'POST',
+            credentials: 'include',
+          })
+        }
+      } catch {
+        // Clear local session state even if the network call fails
+      } finally {
+        for (const key of USER_STORAGE_KEYS) {
+          window.localStorage.removeItem(key)
+        }
+        window.localStorage.removeItem('stretchmaster-username')
+        window.localStorage.removeItem('stretchmaster-avatar')
+        setUser({ name: 'Member', email: '' })
+        setUsername('')
+        setAvatarId('')
+        navigate('/')
+      }
+    }
+
   const [mobilityLevel, setMobilityLevel] = useState(() =>
     String(getUserMobilityLevel(readCurrentUser())),
   )
@@ -226,6 +306,8 @@ function ProfilePage() {
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false)
   const [usernameConfirmOpen, setUsernameConfirmOpen] = useState(false)
 
+  const [usernameEditing, setUsernameEditing] = useState(false)
+
   function regenerateUsername() {
     if (usernameIndex + 1 < usernamePool.length) {
       setUsernameIndex(usernameIndex + 1)
@@ -242,15 +324,14 @@ function ProfilePage() {
   function confirmUsername() {
     if (username) return
     setUsernameConfirmOpen(false)
+    setUsernameEditing(false)
     window.localStorage.setItem('stretchmaster-username', suggestedUsername)
     setUsername(suggestedUsername)
-    // keep confirmed username consistent across profile and clubs
     const updatedUser = saveCurrentUser({
       name: suggestedUsername,
       displayName: suggestedUsername,
     })
     if (updatedUser) setUser(updatedUser)
-    // keep confirmed username consistent across profile and clubs
     openAvatarPicker()
   }
 
@@ -362,30 +443,6 @@ function ProfilePage() {
         <p>Keep track of your lessons, programs, and weekly progress.</p>
       </header>
 
-      {!username && (
-        <section className="profile-card username-setup" aria-labelledby="username-setup-title">
-          <h2 id="username-setup-title">Choose your username</h2>
-          <p>
-            Regenerate as many times as you like. Once you confirm your username,
-            you won&apos;t be able to change it.
-          </p>
-          <div className="username-preview" aria-live="polite">
-            <strong key={suggestedUsername} className="username-animated">{suggestedUsername}</strong>
-          </div>
-          <div className="username-actions">
-            <button type="button" className="username-regenerate" onClick={regenerateUsername}>
-              Regenerate
-            </button>
-            <button type="button" className="username-confirm" onClick={() => setUsernameConfirmOpen(true)}>
-              Confirm username
-            </button>
-          </div>
-          <p className="profile-storage-note">
-            Preview: usernames are saved in this browser until account storage is connected.
-          </p>
-        </section>
-      )}
-
       {usernameConfirmOpen && !username && (
         <ProfileDialog titleId="username-confirm-title" onClose={() => setUsernameConfirmOpen(false)}>
           <h2 id="username-confirm-title">Keep this username?</h2>
@@ -405,31 +462,86 @@ function ProfilePage() {
             ) : selectedAvatar ? (
               <span aria-hidden="true">{selectedAvatar.emoji}</span>
             ) : (
-              <span aria-hidden="true">{getInitials(username || (user.name !== 'Member' ? user.name : ''))}</span>
+              <span aria-hidden="true">{getInitials(username || suggestedUsername || (user.name !== 'Member' ? user.name : ''))}</span>
             )}
           </div>
-          {username && (
-            <button
-              type="button"
-              className="profile-avatar-edit"
-              aria-label="Edit profile picture"
-              aria-expanded={avatarPickerOpen}
-              aria-controls="profile-avatar-picker"
-              onClick={() => avatarPickerOpen ? setAvatarPickerOpen(false) : openAvatarPicker()}
-            >
-              ✎
-            </button>
-          )}
+          <button
+            type="button"
+            className="profile-avatar-edit"
+            aria-label="Edit profile picture"
+            aria-expanded={avatarPickerOpen}
+            aria-controls="profile-avatar-picker"
+            onClick={() => avatarPickerOpen ? setAvatarPickerOpen(false) : openAvatarPicker()}
+          >
+            ✎
+          </button>
         </div>
+
         <div className="profile-identity-details">
-          <h2>{displayName}</h2>
-          <p>
-            {user.email
-              ? user.email
-              : 'Your stretching progress, all in one place.'}
-          </p>
-          {username && <span className="profile-member-label">StretchMaster member · Username confirmed</span>}
-          {username && !avatarId && (
+          {!username && usernameEditing ? (
+            <div className="inline-username-shuffler" aria-live="polite">
+              <div className="inline-username-box">
+                <strong key={suggestedUsername} className="username-animated">
+                  {suggestedUsername}
+                </strong>
+                <div className="username-actions inline-username-actions">
+                  <button
+                    type="button"
+                    className="username-regenerate"
+                    onClick={regenerateUsername}
+                  >
+                    Shuffle
+                  </button>
+                  <button
+                    type="button"
+                    className="username-confirm"
+                    onClick={() => setUsernameConfirmOpen(true)}
+                  >
+                    Confirm changes
+                  </button>
+                  <button
+                    type="button"
+                    className="username-cancel"
+                    onClick={() => setUsernameEditing(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+              <p className="profile-storage-note">
+                Shuffle as many times as you want. Once you confirm changes, you can never edit your username again.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="profile-name-row">
+                <h2>{username || suggestedUsername}</h2>
+                {!username && (
+                  <button
+                    type="button"
+                    className="profile-username-edit"
+                    aria-label="Edit username"
+                    title="Choose and shuffle your username"
+                    onClick={() => setUsernameEditing(true)}
+                  >
+                    ✎
+                  </button>
+                )}
+              </div>
+              <p>
+                {user.email
+                  ? user.email
+                  : 'Your stretching progress, all in one place.'}
+              </p>
+              {username ? (
+                <span className="profile-member-label">StretchMaster member · Username confirmed</span>
+              ) : (
+                <span className="profile-member-label">Tap the pencil to shuffle &amp; confirm your username</span>
+              )}
+            </>
+          )}
+
+          {!avatarId && (
             <button
               type="button"
               className="profile-avatar-prompt"
@@ -439,6 +551,14 @@ function ProfilePage() {
             </button>
           )}
         </div>
+
+        <button
+          type="button"
+          className="profile-logout-btn"
+          onClick={handleLogout}
+        >
+          Log out
+        </button>
       </section>
 
       {/* // edi ranking metrics shared with club memberships */}
@@ -477,7 +597,7 @@ function ProfilePage() {
       </section>
       {/* // edit ranking metrics shared with club memberships */}
 
-      {username && avatarPickerOpen && (
+      {avatarPickerOpen && (
         <ProfileDialog titleId="profile-avatar-picker-title" onClose={() => setAvatarPickerOpen(false)}>
           <div id="profile-avatar-picker">
             <div className="profile-avatar-picker-heading">
