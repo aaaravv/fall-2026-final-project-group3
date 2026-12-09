@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { config } from 'dotenv';
-import { Kysely, Migrator, PostgresDialect, type Migration, type MigrationProvider } from 'kysely';
+import { Kysely, Migrator, PostgresDialect, sql, type Migration, type MigrationProvider } from 'kysely';
 import { Pool } from 'pg';
 import type { Database } from './database.types.js';
 
@@ -61,12 +61,15 @@ async function main(): Promise<void> {
     });
 
     let migrationResult;
-    if (direction === 'up') {
+    if (direction === 'reset') {
+        await sql`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`.execute(db);
+        migrationResult = await migrator.migrateToLatest();
+    } else if (direction === 'up') {
         migrationResult = await migrator.migrateToLatest();
     } else if (direction === 'down') {
         migrationResult = await migrator.migrateDown();
     } else {
-        throw new Error(`Unknown migration direction "${direction}". Use "up" or "down".`);
+        throw new Error(`Unknown migration direction "${direction}". Use "up", "down", or "reset".`);
     }
 
     for (const result of migrationResult.results ?? []) {
