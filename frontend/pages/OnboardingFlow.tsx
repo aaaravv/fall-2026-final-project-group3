@@ -3,6 +3,10 @@ const { useCallback, useEffect, useRef, useState } = React;
 const { useNavigate } = require('react-router-dom') as typeof import('react-router-dom');
 // @ts-ignore CSS imports are handled by the bundler.
 require('./OnboardingFlow.css');
+const { getSessionToken, setSessionToken } = require('../data/api') as {
+    getSessionToken: () => string;
+    setSessionToken: (token: string) => void;
+};
 
 const runtimeEnv = (globalThis as typeof globalThis & {
     process?: { env?: Record<string, string | undefined> };
@@ -82,8 +86,10 @@ const OnboardingFlow = () => {
 
             try {
                 const apiBaseUrl = API_BASE_URL.replace(/\/+$/, '');
+                const token = getSessionToken();
                 const res = await fetch(`${apiBaseUrl}/api/auth/me`, {
-                    credentials: 'include'
+                    credentials: 'include',
+                    headers: token ? { Authorization: `Bearer ${token}` } : undefined
                 });
 
                 if (isCancelled) return;
@@ -145,7 +151,10 @@ const OnboardingFlow = () => {
                 throw new Error(`Sign-in failed (HTTP ${backendResponse.status}). Please try again.`);
             }
 
-            const result: { user?: { firstName?: string | null } } = await backendResponse.json();
+            const result: { sessionToken?: string; user?: { firstName?: string | null } } = await backendResponse.json();
+            if (result.sessionToken) {
+                setSessionToken(result.sessionToken);
+            }
             const googleFirstName = result.user?.firstName;
             if (googleFirstName) {
                 setFormData((current) => ({ ...current, firstName: googleFirstName }));
@@ -248,10 +257,14 @@ const OnboardingFlow = () => {
         setIsSavingProfile(true);
         try {
             const apiBaseUrl = API_BASE_URL.replace(/\/+$/, '');
+            const token = getSessionToken();
             const response = await fetch(`${apiBaseUrl}/api/profile`, {
                 method: 'POST',
                 credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {})
+                },
                 body: JSON.stringify({
                     firstName: formData.firstName
                 })

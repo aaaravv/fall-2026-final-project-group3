@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { createUsernamePool } from '../data/userGenerator'
 // bind profile fields to account shared with clubs and leaderboards
 import { readCurrentUser, saveCurrentUser } from '../data/currentUser'
-import { apiRequest, isBackendConfigured } from '../data/api'
+import { apiRequest, clearSessionToken, isBackendConfigured } from '../data/api'
 import {
   addDaysToDateKey,
   archiveWeeklyReportAndStartNew,
@@ -121,16 +121,13 @@ function ProfilePage() {
 
     async function handleLogout() {
       try {
-        const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '')
-        if (apiBaseUrl) {
-          await fetch(`${apiBaseUrl}/api/auth/logout`, {
-            method: 'POST',
-            credentials: 'include',
-          })
+        if (isBackendConfigured()) {
+          await apiRequest('/api/auth/logout', { method: 'POST' })
         }
       } catch {
         // Clear local session state even if the network call fails
       } finally {
+        clearSessionToken()
         window.localStorage.removeItem(USER_STORAGE_KEY)
         setUser({ name: 'Member', email: '' })
         setUsername('')

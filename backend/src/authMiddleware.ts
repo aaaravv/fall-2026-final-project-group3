@@ -16,6 +16,14 @@ export interface AuthenticatedUser {
 }
 
 export function getSessionToken(request: Request): string | null {
+    const authHeader = request.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+        const bearerToken = authHeader.slice('Bearer '.length).trim();
+        if (bearerToken) {
+            return bearerToken;
+        }
+    }
+
     const cookieHeader = request.headers.cookie;
     if (!cookieHeader) {
         return null;

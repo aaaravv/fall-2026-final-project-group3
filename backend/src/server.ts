@@ -175,6 +175,7 @@ app.post('/api/auth/google', async (req, res, next) => {
             maxAge: sessionDurationSeconds * 1000
         });
         res.status(200).json({
+            sessionToken,
             user: {
                 id: user.id,
                 email: user.email,
@@ -246,6 +247,7 @@ app.post('/api/profile', async (req, res, next) => {
             .executeTakeFirstOrThrow();
 
         res.status(200).json({
+            sessionToken,
             user: {
                 id: user.id,
                 email: user.email,

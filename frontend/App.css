@@ -401,6 +401,7 @@ body {
   padding: 5px 7px;
   border: 1px solid #d8d1e1;
   border-radius: 7px;
+  background: #ffffff;
   color: #211a2b;
   font: inherit;
   font-size: 0.8rem;
@@ -888,6 +889,7 @@ body {
   padding: 13px;
   border: 1px solid #d8d1e1;
   border-radius: 10px;
+  background: #ffffff;
   color: #211a2b;
   font: inherit;
 }
