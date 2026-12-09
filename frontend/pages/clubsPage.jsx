@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { clubs as starterClubs } from '../data/clubsData'
+import { Link } from 'react-router-dom'
 import {
   getCurrentUserId,
   getUserMobilityLevel,
@@ -340,6 +341,31 @@ function ClubsPage() {
 
   return (
     <main className="clubs-page">
+
+      {/* Left Arrow to Profile */}
+   <Link
+     to="/profile"
+     className="home-nav-arrow left-arrow"
+     aria-label="Go to Profile"
+     title="Profile"
+   >
+     <svg viewBox="0 0 24 24" aria-hidden="true">
+       <path d="M15 5l-7 7 7 7" />
+     </svg>
+   </Link>
+
+   {/* Right Arrow to Home */}
+   <Link
+     to="/home"
+     className="home-nav-arrow right-arrow"
+     aria-label="Go to Home"
+     title="Home"
+   >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 5l7 7-7 7" />
+      </svg>
+    </Link>
+   
       <header className="clubs-heading">
         <div>
           <p className="clubs-brand">StretchMaster</p>
