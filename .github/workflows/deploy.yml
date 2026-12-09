@@ -9,3 +9,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: curl --fail -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+      - run: curl --fail -X POST "${{ secrets.RENDER_BACKEND_DEPLOY_HOOK_URL }}"

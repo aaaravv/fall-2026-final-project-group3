@@ -7,8 +7,9 @@ require('./OnboardingFlow.css');
 const runtimeEnv = (globalThis as typeof globalThis & {
     process?: { env?: Record<string, string | undefined> };
 }).process?.env ?? {};
-const GOOGLE_CLIENT_ID = runtimeEnv.VITE_GOOGLE_CLIENT_ID;
-const API_BASE_URL = runtimeEnv.VITE_API_BASE_URL;
+const viteEnv = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env ?? {};
+const GOOGLE_CLIENT_ID = viteEnv.VITE_GOOGLE_CLIENT_ID ?? runtimeEnv.VITE_GOOGLE_CLIENT_ID;
+const API_BASE_URL = viteEnv.VITE_API_BASE_URL ?? runtimeEnv.VITE_API_BASE_URL;
 const USER_STORAGE_KEY = 'stretchmaster_current_user';
 
 interface GoogleCredentialResponse {
