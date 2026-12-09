@@ -15,26 +15,51 @@ import {
 } from '../data/lessonTracking'
 // keep account streak current for club rankings
 import { getUserStreakDays, readCurrentUser, saveCurrentUser } from '../data/currentUser'
+import { apiRequest } from '../data/api'
 import './Home.css'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '')
+async function syncCompletedSessionToBackend(startedAt, endedAt, records) {
+  if (!records || records.length === 0) return
 
-async function syncLessonCompletionToBackend(lessonId, holdSeconds) {
-  if (!API_BASE_URL) return null
   try {
-    const response = await fetch(
-      `${API_BASE_URL}/api/lessons/${encodeURIComponent(lessonId)}/complete`,
-      {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ holdSeconds }),
+    await apiRequest('/api/sessions', {
+      method: 'POST',
+      body: {
+        startedAt,
+        endedAt,
+        lessons: records.map((rec) => ({
+          lessonId: rec.id,
+          holdSeconds: Math.round((Number(rec.totalHoldMs) || 0) / 1000),
+          completed: rec.status === 'complete',
+        })),
+      },
+    })
+  } catch (error) {
+    console.error('Unable to sync completed session to backend.', error)
+  }
+
+  for (const rec of records) {
+    if (rec.status !== 'complete' && (Number(rec.totalHoldMs) || 0) <= 0) continue
+    try {
+      const data = await apiRequest(
+        `/api/lessons/${encodeURIComponent(rec.id)}/complete`,
+        {
+          method: 'POST',
+          body: {
+            holdSeconds: Math.round((Number(rec.totalHoldMs) || 0) / 1000),
+          },
+        }
+      )
+      if (data?.stats) {
+        saveCurrentUser({
+          totalMinutes: data.stats.totalMinutes,
+          streakDays: data.stats.streakDays,
+          lastActiveDate: data.stats.lastActiveDate,
+        })
       }
-    )
-    if (!response.ok) return null
-    return await response.json()
-  } catch {
-    return null
+    } catch (error) {
+      console.error('Unable to sync lesson completion to backend.', error)
+    }
   }
 }
 
@@ -226,6 +251,12 @@ function Home() {
         totalActiveHoldMs,
         lessons: updatedRecords,
       })
+
+      void syncCompletedSessionToBackend(
+        activeSession.startedAt,
+        finishedAt,
+        updatedRecords
+      )
 
       const completedCount = updatedRecords.filter(
         (rec) => rec.status === 'complete'
@@ -573,7 +604,7 @@ function Home() {
       {/* Center Column: Camera + Bottom-Left Stretch Card */}
       <section className="home-center">
         <div className="camera-placeholder">
-          <CameraFeed onResults={handlePoseResults} />
+          <CameraFeed onResults={handlePoseResults} isActive={Boolean(activeSession)} />
         </div>
 
         {activeLesson && currentPackItem && (

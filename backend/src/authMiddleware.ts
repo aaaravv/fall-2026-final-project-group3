@@ -9,8 +9,6 @@ export interface AuthenticatedUser {
     id: string;
     email: string;
     firstName: string | null;
-    stretchability: number | null;
-    username: string | null;
     avatarId: string | null;
     totalMinutes: number;
     streakDays: number;
@@ -54,21 +52,19 @@ export async function requireAuthenticatedUser(
 
     const tokenHash = createHash('sha256').update(sessionToken).digest('hex');
     const row = await db
-        .selectFrom('sessions')
-        .innerJoin('users', 'users.id', 'sessions.user_id')
+        .selectFrom('auth_sessions')
+        .innerJoin('users', 'users.id', 'auth_sessions.user_id')
         .select([
             'users.id',
             'users.email',
             'users.first_name',
-            'users.stretchability',
-            'users.username',
             'users.avatar_id',
             'users.total_minutes',
             'users.streak_days',
             'users.last_active_date'
         ])
-        .where('sessions.token_hash', '=', tokenHash)
-        .where('sessions.expires_at', '>', new Date())
+        .where('auth_sessions.token_hash', '=', tokenHash)
+        .where('auth_sessions.expires_at', '>', new Date())
         .executeTakeFirst();
 
     if (!row) {
@@ -81,8 +77,6 @@ export async function requireAuthenticatedUser(
         id: row.id,
         email: row.email,
         firstName: row.first_name,
-        stretchability: row.stretchability,
-        username: row.username,
         avatarId: row.avatar_id,
         totalMinutes: row.total_minutes,
         streakDays: row.streak_days,

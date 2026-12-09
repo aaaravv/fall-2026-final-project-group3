@@ -17,6 +17,7 @@ import {
 } from './authMiddleware.js';
 import { createLessonsRouter } from './routes/lessons.js';
 import { createClubsRouter } from './routes/clubs.js';
+import { createSessionsRouter } from './routes/sessions.js';
 import { createLeaderboardRouter } from './routes/leaderboard.js';
 
 const backendRoot = resolve(import.meta.dirname, '..');
@@ -68,6 +69,7 @@ app.use(express.json({ limit: '10kb' }));
 app.use('/api/progress', progressRouter);
 app.use('/api/lessons', createLessonsRouter(db, isProduction));
 app.use('/api/clubs', createClubsRouter(db, isProduction));
+app.use('/api/sessions', createSessionsRouter(db, isProduction));
 app.use('/api/leaderboard', createLeaderboardRouter(db));
 
 app.get('/api/health', (_req, res) => {
@@ -91,7 +93,7 @@ app.post('/api/auth/logout', async (req, res, next) => {
     try {
         if (sessionToken) {
             const tokenHash = createHash('sha256').update(sessionToken).digest('hex');
-            await db.deleteFrom('sessions').where('token_hash', '=', tokenHash).execute();
+            await db.deleteFrom('auth_sessions').where('token_hash', '=', tokenHash).execute();
         }
         clearSessionCookie(res, isProduction);
         res.status(200).json({ loggedOut: true });
@@ -154,7 +156,7 @@ app.post('/api/auth/google', async (req, res, next) => {
                 .executeTakeFirstOrThrow();
 
             await transaction
-                .insertInto('sessions')
+                .insertInto('auth_sessions')
                 .values({
                     user_id: savedUser.id,
                     token_hash: tokenHash,
@@ -195,22 +197,15 @@ app.post('/api/profile', async (req, res, next) => {
         typeof body !== 'object' ||
         body === null ||
         !('firstName' in body) ||
-        typeof body.firstName !== 'string' ||
-        !('stretchability' in body) ||
-        typeof body.stretchability !== 'number' ||
-        !Number.isInteger(body.stretchability)
+        typeof body.firstName !== 'string'
     ) {
-        res.status(400).json({ error: 'A name and integer stretchability from 1 to 5 are required.' });
+        res.status(400).json({ error: 'A name is required.' });
         return;
     }
 
     const firstName = body.firstName.trim();
     if (firstName.length === 0 || firstName.length > 100) {
         res.status(400).json({ error: 'Name must be between 1 and 100 characters.' });
-        return;
-    }
-    if (body.stretchability < 1 || body.stretchability > 5) {
-        res.status(400).json({ error: 'Stretchability must be between 1 and 5.' });
         return;
     }
 
@@ -223,11 +218,11 @@ app.post('/api/profile', async (req, res, next) => {
     const tokenHash = createHash('sha256').update(sessionToken).digest('hex');
     try {
         const session = await db
-            .selectFrom('sessions')
-            .innerJoin('users', 'users.id', 'sessions.user_id')
+            .selectFrom('auth_sessions')
+            .innerJoin('users', 'users.id', 'auth_sessions.user_id')
             .select(['users.id as userId', 'users.email'])
-            .where('sessions.token_hash', '=', tokenHash)
-            .where('sessions.expires_at', '>', new Date())
+            .where('auth_sessions.token_hash', '=', tokenHash)
+            .where('auth_sessions.expires_at', '>', new Date())
             .executeTakeFirst();
 
         if (!session) {
@@ -244,19 +239,17 @@ app.post('/api/profile', async (req, res, next) => {
         const user = await db
             .updateTable('users')
             .set({
-                first_name: firstName,
-                stretchability: body.stretchability
+                first_name: firstName
             })
             .where('id', '=', session.userId)
-            .returning(['id', 'email', 'first_name', 'stretchability'])
+            .returning(['id', 'email', 'first_name'])
             .executeTakeFirstOrThrow();
 
         res.status(200).json({
             user: {
                 id: user.id,
                 email: user.email,
-                firstName: user.first_name,
-                stretchability: user.stretchability
+                firstName: user.first_name
             }
         });
     } catch (error) {
@@ -271,16 +264,12 @@ app.patch('/api/profile', async (req, res, next) => {
 
         const body = req.body as {
             firstName?: unknown;
-            username?: unknown;
             avatarId?: unknown;
-            stretchability?: unknown;
         } | undefined;
 
         const updates: Partial<{
             first_name: string;
-            username: string | null;
             avatar_id: string | null;
-            stretchability: number;
         }> = {};
 
         if (typeof body?.firstName === 'string') {
@@ -291,30 +280,8 @@ app.patch('/api/profile', async (req, res, next) => {
             }
             updates.first_name = trimmed;
         }
-        if (body?.username !== undefined) {
-            if (body.username === null || body.username === '') {
-                updates.username = null;
-            } else if (typeof body.username === 'string' && body.username.trim().length <= 40) {
-                updates.username = body.username.trim();
-            } else {
-                res.status(400).json({ error: 'Username must be 40 characters or fewer.' });
-                return;
-            }
-        }
         if (body?.avatarId !== undefined) {
             updates.avatar_id = typeof body.avatarId === 'string' && body.avatarId.trim() ? body.avatarId.trim() : null;
-        }
-        if (body?.stretchability !== undefined) {
-            if (
-                typeof body.stretchability !== 'number' ||
-                !Number.isInteger(body.stretchability) ||
-                body.stretchability < 1 ||
-                body.stretchability > 5
-            ) {
-                res.status(400).json({ error: 'Stretchability must be an integer between 1 and 5.' });
-                return;
-            }
-            updates.stretchability = body.stretchability;
         }
 
         if (Object.keys(updates).length === 0) {
@@ -330,8 +297,6 @@ app.patch('/api/profile', async (req, res, next) => {
                 'id',
                 'email',
                 'first_name',
-                'stretchability',
-                'username',
                 'avatar_id',
                 'total_minutes',
                 'streak_days',
@@ -344,8 +309,6 @@ app.patch('/api/profile', async (req, res, next) => {
                 id: updated.id,
                 email: updated.email,
                 firstName: updated.first_name,
-                stretchability: updated.stretchability,
-                username: updated.username,
                 avatarId: updated.avatar_id,
                 totalMinutes: updated.total_minutes,
                 streakDays: updated.streak_days,

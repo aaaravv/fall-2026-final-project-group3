@@ -36,8 +36,7 @@ export function createClubsRouter(db: Kysely<Database>, isProduction: boolean): 
                     'clubs.background_image',
                     'clubs.is_admin_club',
                     'clubs.created_at',
-                    'creator.first_name as creator_first_name',
-                    'creator.username as creator_username'
+                    'creator.first_name as creator_first_name'
                 ])
                 .orderBy('clubs.created_at', 'asc')
                 .execute();
@@ -49,11 +48,9 @@ export function createClubsRouter(db: Kysely<Database>, isProduction: boolean): 
                     'club_members.club_id',
                     'users.id as user_id',
                     'users.first_name',
-                    'users.username',
                     'users.avatar_id',
                     'users.streak_days',
                     'users.total_minutes',
-                    'users.stretchability'
                 ])
                 .orderBy('users.streak_days', 'desc')
                 .execute();
@@ -74,19 +71,17 @@ export function createClubsRouter(db: Kysely<Database>, isProduction: boolean): 
                         creatorUserId: club.creator_user_id,
                         creatorName: club.is_admin_club
                             ? 'StretchMaster Admin'
-                            : (club.creator_first_name ?? club.creator_username ?? 'Member'),
+                            : (club.creator_first_name ?? 'Member'),
                         hasPassword: Boolean(club.password_hash),
                         backgroundImage: club.background_image ?? '',
                         isAdminClub: club.is_admin_club,
                         members: members.map((m, idx) => ({
                             rank: idx + 1,
                             userId: m.user_id,
-                            name: m.first_name ?? m.username ?? 'Member',
-                            username: m.username,
+                            name: m.first_name ?? 'Member',
                             avatarId: m.avatar_id,
                             streakDays: m.streak_days,
                             totalMinutes: m.total_minutes,
-                            stretchability: m.stretchability ?? 1
                         }))
                     };
                 })

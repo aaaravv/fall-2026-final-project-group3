@@ -25,19 +25,21 @@ export function createLessonsRouter(db: Kysely<Database>, isProduction: boolean)
             const user = await requireAuthenticatedUser(db, req, res, isProduction);
             if (!user) return;
 
-            const [completions, unlocks] = await Promise.all([
-                db
-                    .selectFrom('lesson_completions')
-                    .select(['id', 'lesson_id', 'hold_seconds', 'completed_at'])
-                    .where('user_id', '=', user.id)
-                    .orderBy('completed_at', 'desc')
-                    .execute(),
-                db
-                    .selectFrom('user_unlocks')
-                    .select(['stretch_id', 'unlocked_at'])
-                    .where('user_id', '=', user.id)
-                    .execute()
-            ]);
+            const completions = await db
+                .selectFrom('session_lessons')
+                .innerJoin('stretch_sessions', 'stretch_sessions.id', 'session_lessons.session_id')
+                .select([
+                    'session_lessons.id',
+                    'session_lessons.lesson_id',
+                    'session_lessons.hold_seconds',
+                    'stretch_sessions.ended_at as completed_at'
+                ])
+                .where('stretch_sessions.user_id', '=', user.id)
+                .where('session_lessons.completed', '=', true)
+                .orderBy('stretch_sessions.ended_at', 'desc')
+                .execute();
+
+            const { newlyUnlocked } = evaluateProgress(user.totalMinutes, user.streakDays, 1, []);
 
             res.json({
                 completions: completions.map((c) => ({
@@ -46,9 +48,9 @@ export function createLessonsRouter(db: Kysely<Database>, isProduction: boolean)
                     holdSeconds: c.hold_seconds,
                     completedAt: c.completed_at
                 })),
-                unlockedStretches: unlocks.map((u) => ({
-                    stretchId: u.stretch_id,
-                    unlockedAt: u.unlocked_at
+                unlockedStretches: newlyUnlocked.map((u) => ({
+                    stretchId: u.id,
+                    unlockedAt: null
                 })),
                 stats: {
                     totalMinutes: user.totalMinutes,
@@ -83,19 +85,9 @@ export function createLessonsRouter(db: Kysely<Database>, isProduction: boolean)
             const addedMinutes = Math.max(1, Math.round(holdSeconds / 60));
             const nextTotalMinutes = user.totalMinutes + addedMinutes;
             const nextStreakDays = computeNextStreak(user.lastActiveDate, user.streakDays, todayUtc);
-            const mobilityLevel = user.stretchability ?? 1;
+            const mobilityLevel = 1;
 
             const result = await db.transaction().execute(async (trx) => {
-                const completion = await trx
-                    .insertInto('lesson_completions')
-                    .values({
-                        user_id: user.id,
-                        lesson_id: lessonId,
-                        hold_seconds: holdSeconds
-                    })
-                    .returning(['id', 'lesson_id', 'hold_seconds', 'completed_at'])
-                    .executeTakeFirstOrThrow();
-
                 await trx
                     .updateTable('users')
                     .set({
@@ -106,43 +98,26 @@ export function createLessonsRouter(db: Kysely<Database>, isProduction: boolean)
                     .where('id', '=', user.id)
                     .execute();
 
-                const existingUnlocks = await trx
-                    .selectFrom('user_unlocks')
-                    .select('stretch_id')
-                    .where('user_id', '=', user.id)
-                    .execute();
-
-                const alreadyUnlocked = existingUnlocks.map((u) => u.stretch_id);
                 const { newlyUnlocked } = evaluateProgress(
                     nextTotalMinutes,
                     nextStreakDays,
                     mobilityLevel,
-                    alreadyUnlocked
+                    []
                 );
 
-                if (newlyUnlocked.length > 0) {
-                    await trx
-                        .insertInto('user_unlocks')
-                        .values(
-                            newlyUnlocked.map((stretch) => ({
-                                user_id: user.id,
-                                stretch_id: stretch.id
-                            }))
-                        )
-                        .onConflict((oc) => oc.columns(['user_id', 'stretch_id']).doNothing())
-                        .execute();
-                }
-
-                return { completion, newlyUnlocked };
+                return {
+                    completion: {
+                        id: null,
+                        lessonId,
+                        holdSeconds,
+                        completedAt: new Date()
+                    },
+                    newlyUnlocked
+                };
             });
 
             res.status(201).json({
-                completion: {
-                    id: result.completion.id,
-                    lessonId: result.completion.lesson_id,
-                    holdSeconds: result.completion.hold_seconds,
-                    completedAt: result.completion.completed_at
-                },
+                completion: result.completion,
                 stats: {
                     totalMinutes: nextTotalMinutes,
                     streakDays: nextStreakDays,

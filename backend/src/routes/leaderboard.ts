@@ -2,12 +2,11 @@ import { Router } from 'express';
 import type { Kysely } from 'kysely';
 import type { Database } from '../database.types.js';
 
-type SortMetric = 'streakDays' | 'totalMinutes' | 'stretchability';
+type SortMetric = 'streakDays' | 'totalMinutes';
 
-const SORT_COLUMN: Record<SortMetric, 'streak_days' | 'total_minutes' | 'stretchability'> = {
+const SORT_COLUMN: Record<SortMetric, 'streak_days' | 'total_minutes'> = {
     streakDays: 'streak_days',
-    totalMinutes: 'total_minutes',
-    stretchability: 'stretchability'
+    totalMinutes: 'total_minutes'
 };
 
 export function createLeaderboardRouter(db: Kysely<Database>): Router {
@@ -17,7 +16,7 @@ export function createLeaderboardRouter(db: Kysely<Database>): Router {
         try {
             const rawSort = req.query.sort;
             const sortMetric: SortMetric =
-                rawSort === 'totalMinutes' || rawSort === 'stretchability' ? rawSort : 'streakDays';
+                rawSort === 'totalMinutes' ? rawSort : 'streakDays';
             const orderColumn = SORT_COLUMN[sortMetric];
 
             const rows = await db
@@ -25,11 +24,9 @@ export function createLeaderboardRouter(db: Kysely<Database>): Router {
                 .select([
                     'id',
                     'first_name',
-                    'username',
                     'avatar_id',
                     'streak_days',
-                    'total_minutes',
-                    'stretchability'
+                    'total_minutes'
                 ])
                 .orderBy(orderColumn, 'desc')
                 .limit(50)
@@ -39,12 +36,10 @@ export function createLeaderboardRouter(db: Kysely<Database>): Router {
                 leaderboard: rows.map((row, idx) => ({
                     rank: idx + 1,
                     userId: row.id,
-                    name: row.first_name ?? row.username ?? 'Member',
-                    username: row.username,
+                    name: row.first_name ?? 'Member',
                     avatarId: row.avatar_id,
                     streakDays: row.streak_days,
-                    totalMinutes: row.total_minutes,
-                    stretchability: row.stretchability ?? 1
+                    totalMinutes: row.total_minutes
                 }))
             });
         } catch (error) {
@@ -71,11 +66,9 @@ export function createLeaderboardRouter(db: Kysely<Database>): Router {
                 .select([
                     'users.id',
                     'users.first_name',
-                    'users.username',
                     'users.avatar_id',
                     'users.streak_days',
-                    'users.total_minutes',
-                    'users.stretchability'
+                    'users.total_minutes'
                 ])
                 .where('club_members.club_id', '=', club.id)
                 .orderBy('users.streak_days', 'desc')
@@ -87,12 +80,10 @@ export function createLeaderboardRouter(db: Kysely<Database>): Router {
                 leaderboard: rows.map((row, idx) => ({
                     rank: idx + 1,
                     userId: row.id,
-                    name: row.first_name ?? row.username ?? 'Member',
-                    username: row.username,
+                    name: row.first_name ?? 'Member',
                     avatarId: row.avatar_id,
                     streakDays: row.streak_days,
-                    totalMinutes: row.total_minutes,
-                    stretchability: row.stretchability ?? 1
+                    totalMinutes: row.total_minutes
                 }))
             });
         } catch (error) {

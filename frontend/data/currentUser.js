@@ -36,7 +36,7 @@ export function getCurrentUserId(user) {
 }
 
 export function getUserMobilityLevel(user) {
-  const level = Number(user?.mobilityLevel ?? user?.stretchability ?? 1)
+  const level = Number(user?.mobilityLevel ?? 1)
   return Number.isInteger(level) ? Math.min(5, Math.max(1, level)) : 1
 }
 

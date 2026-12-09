@@ -6,7 +6,7 @@ import {
 } from '@mediapipe/tasks-vision'
 import './CameraFeed.css'
 
-export default function CameraFeed({ onResults }) {
+export default function CameraFeed({ onResults, isActive }) {
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
   const poseLandmarkerRef = useRef(null)
@@ -245,6 +245,18 @@ export default function CameraFeed({ onResults }) {
     }
   }, [])
 
+  // Tie camera state to external session state when isActive is provided
+  useEffect(() => {
+    if (isActive === undefined) return
+    if (isActive) {
+      if (!isLoadingModel && !isCameraActive) {
+        void startCamera()
+      }
+    } else if (isCameraActive) {
+      stopCamera()
+    }
+  }, [isActive, isLoadingModel, isCameraActive])
+
   return (
     <div className="camera-container">
       <video
@@ -261,31 +273,37 @@ export default function CameraFeed({ onResults }) {
           {isLoadingModel && <p>Loading MediaPipe Pose Model...</p>}
           {errorMessage && <p className="camera-error-text">{errorMessage}</p>}
           {!isCameraActive && !isLoadingModel && (
-            <p>Camera is currently off. Click below to begin.</p>
+            <p>
+              {isActive !== undefined
+                ? 'Start a session to turn on the camera.'
+                : 'Camera is currently off. Click below to begin.'}
+            </p>
           )}
         </div>
       )}
 
-      <div className="camera-controls">
-        {!isCameraActive ? (
-          <button
-            type="button"
-            className="camera-btn"
-            onClick={startCamera}
-            disabled={isLoadingModel}
-          >
-            {isLoadingModel ? 'Loading...' : 'Start Camera'}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="camera-btn stop"
-            onClick={stopCamera}
-          >
-            Stop Camera
-          </button>
-        )}
-      </div>
+      {isActive === undefined && (
+        <div className="camera-controls">
+          {!isCameraActive ? (
+            <button
+              type="button"
+              className="camera-btn"
+              onClick={startCamera}
+              disabled={isLoadingModel}
+            >
+              {isLoadingModel ? 'Loading...' : 'Start Camera'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="camera-btn stop"
+              onClick={stopCamera}
+            >
+              Stop Camera
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }
