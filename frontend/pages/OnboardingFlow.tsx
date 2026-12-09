@@ -1,8 +1,7 @@
-const React = require('react') as typeof import('react');
-const { useCallback, useEffect, useRef, useState } = React;
-const { useNavigate } = require('react-router-dom') as typeof import('react-router-dom');
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 // @ts-ignore CSS imports are handled by the bundler.
-require('./OnboardingFlow.css');
+import './OnboardingFlow.css';
 
 const runtimeEnv = (globalThis as typeof globalThis & {
     process?: { env?: Record<string, string | undefined> };
@@ -56,7 +55,7 @@ declare global {
     }
 }
 
-const OnboardingFlow = () => {
+export const OnboardingFlow = () => {
     const navigate = useNavigate();
     // Track which step the user is on
     const [step, setStep] = useState<'checking' | 'signup' | 'profile' | 'complete'>('checking');
@@ -369,5 +368,3 @@ const OnboardingFlow = () => {
         </div>
     )
 }
-
-module.exports = { OnboardingFlow };
