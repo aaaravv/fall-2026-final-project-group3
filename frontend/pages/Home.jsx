@@ -10,6 +10,26 @@ import { getUserStreakDays, readCurrentUser, saveCurrentUser } from '../data/cur
 import './Home.css'
 
 const LESSON_STORAGE_KEY = 'stretchmaster_lesson_results_v1'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '')
+
+async function syncLessonCompletionToBackend(lessonId, holdSeconds) {
+  if (!API_BASE_URL) return null
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/lessons/${encodeURIComponent(lessonId)}/complete`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ holdSeconds }),
+      }
+    )
+    if (!response.ok) return null
+    return await response.json()
+  } catch {
+    return null
+  }
+}
 
 function loadSavedLessonResults() {
   try {
@@ -181,6 +201,17 @@ function Home() {
     }
 
     setActiveLessonId(null)
+
+    const holdSeconds = Math.round(stats.totalHoldMs / 1000)
+    void syncLessonCompletionToBackend(activeLesson.id, holdSeconds).then((data) => {
+      if (data?.stats) {
+        saveCurrentUser({
+          totalMinutes: data.stats.totalMinutes,
+          streakDays: data.stats.streakDays,
+          lastActiveDate: data.stats.lastActiveDate,
+        })
+      }
+    })
   }
 
   return (

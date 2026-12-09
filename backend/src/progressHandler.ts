@@ -43,7 +43,7 @@ const stretchRequirements = [
 ];
 
 // evaluate whether a user meets each stretch's requirements
-function evaluateProgress(
+export function evaluateProgress(
     totalMinutes: number,
     streakDays: number,
     mobilityLevel: number,
