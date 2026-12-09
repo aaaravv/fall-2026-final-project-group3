@@ -15,7 +15,53 @@ import {
 } from '../data/lessonTracking'
 // keep account streak current for club rankings
 import { getUserStreakDays, readCurrentUser, saveCurrentUser } from '../data/currentUser'
+import { apiRequest } from '../data/api'
 import './Home.css'
+
+async function syncCompletedSessionToBackend(startedAt, endedAt, records) {
+  if (!records || records.length === 0) return
+
+  try {
+    await apiRequest('/api/sessions', {
+      method: 'POST',
+      body: {
+        startedAt,
+        endedAt,
+        lessons: records.map((rec) => ({
+          lessonId: rec.id,
+          holdSeconds: Math.round((Number(rec.totalHoldMs) || 0) / 1000),
+          completed: rec.status === 'complete',
+        })),
+      },
+    })
+  } catch (error) {
+    console.error('Unable to sync completed session to backend.', error)
+  }
+
+  for (const rec of records) {
+    if (rec.status !== 'complete' && (Number(rec.totalHoldMs) || 0) <= 0) continue
+    try {
+      const data = await apiRequest(
+        `/api/lessons/${encodeURIComponent(rec.id)}/complete`,
+        {
+          method: 'POST',
+          body: {
+            holdSeconds: Math.round((Number(rec.totalHoldMs) || 0) / 1000),
+          },
+        }
+      )
+      if (data?.stats) {
+        saveCurrentUser({
+          totalMinutes: data.stats.totalMinutes,
+          streakDays: data.stats.streakDays,
+          lastActiveDate: data.stats.lastActiveDate,
+        })
+      }
+    } catch (error) {
+      console.error('Unable to sync lesson completion to backend.', error)
+    }
+  }
+}
 
 function formatSeconds(ms = 0) {
   const safeMs = Number(ms)
@@ -205,6 +251,12 @@ function Home() {
         totalActiveHoldMs,
         lessons: updatedRecords,
       })
+
+      void syncCompletedSessionToBackend(
+        activeSession.startedAt,
+        finishedAt,
+        updatedRecords
+      )
 
       const completedCount = updatedRecords.filter(
         (rec) => rec.status === 'complete'
@@ -552,7 +604,7 @@ function Home() {
       {/* Center Column: Camera + Bottom-Left Stretch Card */}
       <section className="home-center">
         <div className="camera-placeholder">
-          <CameraFeed onResults={handlePoseResults} />
+          <CameraFeed onResults={handlePoseResults} isActive={Boolean(activeSession)} />
         </div>
 
         {activeLesson && currentPackItem && (

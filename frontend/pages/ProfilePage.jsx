@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { createUsernamePool } from '../data/userGenerator'
 // bind profile fields to account shared with clubs and leaderboards
 import { readCurrentUser, saveCurrentUser } from '../data/currentUser'
+import { apiRequest, isBackendConfigured } from '../data/api'
 import {
   addDaysToDateKey,
   archiveWeeklyReportAndStartNew,
@@ -20,11 +21,7 @@ import {
 import './ProfilePage.css'
 import ProfileLessonProgress from './ProfileLessonProgress'
 
-const USER_STORAGE_KEYS = [
-  'stretchmaster_user',
-  'stretchmaster_current_user',
-  'user',
-]
+const USER_STORAGE_KEY = 'stretchmaster_current_user'
 
 function formatHoldSeconds(ms = 0) {
   const safeMs = Number(ms)
@@ -43,35 +40,6 @@ function readSignedInUser() {
         currentUser.firstName ||
         currentUser.email ||
         'Member',
-    }
-  }
-
-  for (const key of USER_STORAGE_KEYS) {
-    try {
-      const raw = window.localStorage.getItem(key)
-      if (!raw) continue
-      const parsed = JSON.parse(raw)
-      if (parsed && typeof parsed === 'object') {
-        const name =
-          parsed.name ||
-          parsed.fullName ||
-          parsed.displayName ||
-          parsed.firstName ||
-          parsed.email ||
-          'Member'
-        return {
-          name,
-          email: parsed.email || '',
-        }
-      }
-      if (typeof parsed === 'string' && parsed.trim()) {
-        return { name: parsed.trim(), email: '' }
-      }
-    } catch {
-      const raw = window.localStorage.getItem(key)
-      if (raw && raw.trim()) {
-        return { name: raw.trim(), email: '' }
-      }
     }
   }
   return { name: 'Member', email: '' }
@@ -163,11 +131,7 @@ function ProfilePage() {
       } catch {
         // Clear local session state even if the network call fails
       } finally {
-        for (const key of USER_STORAGE_KEYS) {
-          window.localStorage.removeItem(key)
-        }
-        window.localStorage.removeItem('stretchmaster-username')
-        window.localStorage.removeItem('stretchmaster-avatar')
+        window.localStorage.removeItem(USER_STORAGE_KEY)
         setUser({ name: 'Member', email: '' })
         setUsername('')
         setAvatarId('')
@@ -175,16 +139,15 @@ function ProfilePage() {
       }
     }
 
-  // Temporary browser-only storage until Google OAuth and the database are connected.
   const [username, setUsername] = useState(
-    () => window.localStorage.getItem('stretchmaster-username') || '',
+    () => readCurrentUser()?.firstName || '',
   )
   const [usernamePool, setUsernamePool] = useState(createUsernamePool)
   const [usernameIndex, setUsernameIndex] = useState(0)
   const suggestedUsername = usernamePool[usernameIndex]
   const [draftAvatarId, setDraftAvatarId] = useState('')
   const [avatarId, setAvatarId] = useState(
-    () => window.localStorage.getItem('stretchmaster-avatar') || '',
+    () => readCurrentUser()?.avatarId || '',
   )
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false)
   const [usernameConfirmOpen, setUsernameConfirmOpen] = useState(false)
@@ -208,13 +171,21 @@ function ProfilePage() {
     if (username) return
     setUsernameConfirmOpen(false)
     setUsernameEditing(false)
-    window.localStorage.setItem('stretchmaster-username', suggestedUsername)
     setUsername(suggestedUsername)
     const updatedUser = saveCurrentUser({
       name: suggestedUsername,
+      firstName: suggestedUsername,
       displayName: suggestedUsername,
     })
     if (updatedUser) setUser(updatedUser)
+    if (isBackendConfigured()) {
+      void apiRequest('/api/profile', {
+        method: 'PATCH',
+        body: { firstName: suggestedUsername },
+      }).catch((error) => {
+        console.error('Unable to sync username to backend.', error)
+      })
+    }
     openAvatarPicker()
   }
 
@@ -226,11 +197,21 @@ function ProfilePage() {
   function chooseAvatar(id) {
     const avatar = avatarOptions.find((option) => option.id === id)
     if (!avatar) return
-    window.localStorage.setItem('stretchmaster-avatar', id)
     setAvatarId(id)
     // share selected profile image with club leaderboard entries
-    const updatedUser = saveCurrentUser({ profilePicture: avatar.image ?? '' })
+    const updatedUser = saveCurrentUser({
+      avatarId: id,
+      profilePicture: avatar.image ?? '',
+    })
     if (updatedUser) setUser(updatedUser)
+    if (isBackendConfigured()) {
+      void apiRequest('/api/profile', {
+        method: 'PATCH',
+        body: { avatarId: id },
+      }).catch((error) => {
+        console.error('Unable to sync avatar to backend.', error)
+      })
+    }
     // share selected profile image with club leaderboard entries
     setAvatarPickerOpen(false)
   }
@@ -252,6 +233,100 @@ function ProfilePage() {
 
     window.addEventListener('storage', syncFromStorage)
     return () => window.removeEventListener('storage', syncFromStorage)
+  }, [])
+
+  useEffect(() => {
+    if (!isBackendConfigured()) return undefined
+    let isCancelled = false
+
+    async function loadProfileFromBackend() {
+      try {
+        const [meData, sessionsData, progressData] = await Promise.all([
+          apiRequest('/api/auth/me').catch(() => null),
+          apiRequest('/api/sessions').catch(() => null),
+          apiRequest('/api/lessons/progress').catch(() => null),
+        ])
+        if (isCancelled) return
+
+        if (meData?.user) {
+          const remoteUser = meData.user
+          const matchedAvatar = avatarOptions.find((opt) => opt.id === remoteUser.avatarId)
+          if (remoteUser.firstName) {
+            setUsername(remoteUser.firstName)
+          }
+          if (remoteUser.avatarId) {
+            setAvatarId(remoteUser.avatarId)
+          }
+          const synced = saveCurrentUser({
+            id: remoteUser.id,
+            email: remoteUser.email,
+            firstName: remoteUser.firstName ?? undefined,
+            name: remoteUser.firstName ?? remoteUser.email,
+            avatarId: remoteUser.avatarId ?? undefined,
+            ...(matchedAvatar?.image ? { profilePicture: matchedAvatar.image } : {}),
+            totalMinutes: remoteUser.totalMinutes,
+            streakDays: remoteUser.streakDays,
+            lastActiveDate: remoteUser.lastActiveDate,
+          })
+          if (synced) setUser(synced)
+        }
+
+        if (Array.isArray(sessionsData?.sessions) && sessionsData.sessions.length > 0) {
+          setSessionLogs((prev) => {
+            const existingStartTimes = new Set(prev.map((log) => log.startedAt))
+            const remoteLogs = sessionsData.sessions
+              .filter((s) => !existingStartTimes.has(s.startedAt))
+              .map((s) => {
+                const endedAt = s.endedAt || s.startedAt
+                const totalActiveHoldMs = (s.lessons || []).reduce(
+                  (sum, l) => sum + (Number(l.holdSeconds) || 0) * 1000,
+                  0
+                )
+                return {
+                  id: `db-session-${s.id}`,
+                  title: s.title,
+                  startedAt: s.startedAt,
+                  completedAt: endedAt,
+                  dateKey: String(endedAt).slice(0, 10),
+                  totalActiveHoldMs,
+                  lessons: (s.lessons || []).map((l) => ({
+                    id: l.lessonId,
+                    title: l.lessonId.replace(/[-_]/g, ' '),
+                    totalHoldMs: (Number(l.holdSeconds) || 0) * 1000,
+                    status: l.completed ? 'complete' : 'incomplete',
+                    completedAt: endedAt,
+                  })),
+                }
+              })
+            return remoteLogs.length > 0 ? [...prev, ...remoteLogs] : prev
+          })
+        }
+
+        if (Array.isArray(progressData?.completions) && progressData.completions.length > 0) {
+          setStoredLessons((prev) => {
+            const next = { ...prev }
+            for (const c of progressData.completions) {
+              if (!next[c.lessonId]) {
+                next[c.lessonId] = {
+                  id: c.lessonId,
+                  totalHoldMs: (Number(c.holdSeconds) || 0) * 1000,
+                  status: 'complete',
+                  completedAt: c.completedAt,
+                }
+              }
+            }
+            return next
+          })
+        }
+      } catch (error) {
+        console.error('Unable to load profile data from backend.', error)
+      }
+    }
+
+    void loadProfileFromBackend()
+    return () => {
+      isCancelled = true
+    }
   }, [])
 
   const recordedLessons = Object.entries(storedLessons)

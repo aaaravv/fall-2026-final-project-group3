@@ -1,3 +1,5 @@
+import { isBackendConfigured } from './api'
+
 export const LESSON_STORAGE_KEY = 'stretchmaster_lesson_results_v1'
 export const SESSION_LOGS_STORAGE_KEY = 'stretchmaster_session_logs_v1'
 export const WEEKLY_GOAL_STORAGE_KEY = 'stretchmaster_weekly_goal_v1'
@@ -47,6 +49,7 @@ export function formatTimeOfDay(isoString) {
 }
 
 export function readStoredLessons() {
+  if (isBackendConfigured()) return {}
   try {
     const raw = window.localStorage.getItem(LESSON_STORAGE_KEY)
     const parsed = raw ? JSON.parse(raw) : {}
@@ -59,6 +62,7 @@ export function readStoredLessons() {
 }
 
 export function saveStoredLessons(nextResults) {
+  if (isBackendConfigured()) return
   try {
     window.localStorage.setItem(LESSON_STORAGE_KEY, JSON.stringify(nextResults))
   } catch {
@@ -67,6 +71,7 @@ export function saveStoredLessons(nextResults) {
 }
 
 export function readSessionLogs() {
+  if (isBackendConfigured()) return []
   try {
     const raw = window.localStorage.getItem(SESSION_LOGS_STORAGE_KEY)
     const parsed = raw ? JSON.parse(raw) : []
@@ -79,6 +84,7 @@ export function readSessionLogs() {
 }
 
 export function appendSessionLog(sessionLog) {
+  if (isBackendConfigured()) return [sessionLog]
   const existing = readSessionLogs()
   const next = [...existing, sessionLog]
   try {

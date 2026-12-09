@@ -16,14 +16,14 @@ interface GoogleCredentialResponse {
     credential?: string;
 }
 
-function saveCurrentUser(userData: { firstName?: string; stretchability?: string }) {
+function saveCurrentUser(userData: { firstName?: string }) {
     try {
         const existingRaw = window.localStorage.getItem(USER_STORAGE_KEY);
         const existing = existingRaw ? JSON.parse(existingRaw) : {};
         const nextUser = {
             ...existing,
             ...(userData.firstName !== undefined ? { firstName: userData.firstName, name: userData.firstName } : {}),
-            ...(userData.stretchability !== undefined ? { stretchability: userData.stretchability } : {}),
+            ...(userData.firstName !== undefined ? { firstName: userData.firstName } : {}),
         };
         window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
     } catch {
@@ -67,8 +67,7 @@ const OnboardingFlow = () => {
     const googleButtonRef = useRef<HTMLDivElement>(null);
     //
     const [formData, setFormData] = useState({
-        firstName: '',
-        stretchability: '3'
+        firstName: ''
     });
 
     // Check if the user already has an active session
@@ -93,12 +92,9 @@ const OnboardingFlow = () => {
                     const data = await res.json();
                     if (data.user) {
                         // User is authenticated; check if they already set up their profile
-                        if (data.user.stretchability) {
+                        if (data.user.firstName) {
                             navigate('/home', { replace: true });
                             return;
-                        }
-                        if (data.user.firstName) {
-                            setFormData((prev) => ({ ...prev, firstName: data.user.firstName }));
                         }
                         setStep('profile');
                         return;
@@ -257,8 +253,7 @@ const OnboardingFlow = () => {
                 credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    firstName: formData.firstName,
-                    stretchability: Number(formData.stretchability)
+                    firstName: formData.firstName
                 })
             });
 
@@ -277,7 +272,6 @@ const OnboardingFlow = () => {
 
             saveCurrentUser({
                 firstName: formData.firstName,
-                stretchability: formData.stretchability,
             });
             setStep('complete');
         } catch (error) {
@@ -330,23 +324,6 @@ const OnboardingFlow = () => {
                                 placeholder="Enter your name" 
                                 required 
                             />
-                        </div>
-
-                        {/* 1-5 stretch scale */}
-                        <div className="input-group">
-                            <label>Stretchability (1-5)</label>
-                            <select  
-                                name="stretchability" 
-                                value={formData.stretchability} 
-                                onChange={handleInputChange} 
-                                className="stretch-select"
-                            >
-                                <option value="1">1 - Brick wall(Can't reach shins)</option>
-                                <option value="2">2 - Getting there(Can reach ankles)</option>
-                                <option value="3">3 - Moderate(Can touch toes with bent knee)</option>
-                                <option value="4">4 - Flexible(Can touch toes)</option>
-                                <option value="5">5 - Gummy worm(Grabbing the bottom of your feet)</option>
-                            </select>
                         </div>
 
                         <button type="submit" className="submit-btn" disabled={isSavingProfile}>
