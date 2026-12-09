@@ -109,6 +109,7 @@ function Home() {
   ])
   const [isDragOverPack, setIsDragOverPack] = useState(false)
   const [activeSession, setActiveSession] = useState(null)
+  const [lastSessionReport, setLastSessionReport] = useState(null)
   const [sessionNotice, setSessionNotice] = useState('')
   const [lessonRemainingMs, setLessonRemainingMs] = useState(0)
 
@@ -261,6 +262,13 @@ function Home() {
       const completedCount = updatedRecords.filter(
         (rec) => rec.status === 'complete'
       ).length
+      setLastSessionReport({
+        completedAt: finishedAt,
+        totalActiveHoldMs,
+        completedCount,
+        totalCount: updatedRecords.length,
+        lessons: updatedRecords,
+      })
       setSessionNotice(
         `Session saved: ${completedCount} of ${updatedRecords.length} ${
           updatedRecords.length === 1 ? 'lesson' : 'lessons'
@@ -384,6 +392,7 @@ function Home() {
   const handleStartSession = () => {
     if (activeSession || sessionPack.length === 0) return
     setSessionNotice('')
+    setLastSessionReport(null)
     const firstItem = sessionPack[0]
     const firstLesson =
       STRETCH_LESSONS.find((l) => l.id === firstItem?.lessonId) || null
@@ -604,7 +613,56 @@ function Home() {
       {/* Center Column: Camera + Bottom-Left Stretch Card */}
       <section className="home-center">
         <div className="camera-placeholder">
-          <CameraFeed onResults={handlePoseResults} isActive={Boolean(activeSession)} />
+          {!activeSession && lastSessionReport ? (
+            <div className="session-report-card" role="region" aria-label="Session report">
+              <div className="session-report-header">
+                <div>
+                  <h2>Session Report</h2>
+                  <p>
+                    {lastSessionReport.completedCount} of {lastSessionReport.totalCount}{' '}
+                    {lastSessionReport.totalCount === 1 ? 'lesson' : 'lessons'} completed ·{' '}
+                    {formatSeconds(lastSessionReport.totalActiveHoldMs)} active hold
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="session-report-dismiss-btn"
+                  onClick={() => setLastSessionReport(null)}
+                >
+                  Back to Camera
+                </button>
+              </div>
+
+              <div className="session-report-list">
+                {lastSessionReport.lessons.map((rec, index) => (
+                  <article className="session-report-item" key={`${rec.id}-${index}`}>
+                    <div className="session-report-item-top">
+                      <strong>
+                        {index + 1}. {rec.title}
+                      </strong>
+                      <span
+                        className={`session-report-badge ${
+                          rec.status === 'complete' ? 'is-complete' : 'is-incomplete'
+                        }`}
+                      >
+                        {rec.status === 'complete' ? 'Complete' : 'Incomplete'}
+                      </span>
+                    </div>
+                    <div className="session-report-metrics">
+                      <span>Score: <strong>{rec.completionPct}%</strong></span>
+                      <span>Peak proximity: <strong>{Math.round(rec.peakProximity)}%</strong></span>
+                      <span>
+                        On-target: <strong>{formatSeconds(rec.onTargetHoldMs)}</strong> / {rec.targetHoldSeconds}s
+                      </span>
+                      <span>Active hold: <strong>{formatSeconds(rec.totalHoldMs)}</strong></span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <CameraFeed onResults={handlePoseResults} isActive={Boolean(activeSession)} />
+          )}
         </div>
 
         {activeLesson && currentPackItem && (
