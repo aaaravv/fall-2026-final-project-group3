@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   PoseLandmarker,
   FilesetResolver,
@@ -12,12 +12,19 @@ export default function CameraFeed({ onResults }) {
   const poseLandmarkerRef = useRef(null)
   const animationFrameIdRef = useRef(null)
   const streamRef = useRef(null)
+  const onResultsRef = useRef(onResults)
+  const lastVideoTimeRef = useRef(-1)
+  const lastDetectMsRef = useRef(0)
 
   const [isLoadingModel, setIsLoadingModel] = useState(true)
   const [isCameraActive, setIsCameraActive] = useState(false)
   const [errorMessage, setErrorMessage] = useState(null)
 
-  // Initialize PoseLandmarker
+  useEffect(() => {
+    onResultsRef.current = onResults
+  }, [onResults])
+
+  // Initialize PoseLandmarker (with CPU fallback if GPU delegate fails)
   useEffect(() => {
     let isCancelled = false
 
@@ -32,15 +39,23 @@ export default function CameraFeed({ onResults }) {
 
         if (isCancelled) return
 
-        const poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath:
-              'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
-            delegate: 'GPU',
-          },
-          runningMode: 'VIDEO',
-          numPoses: 1,
-        })
+        const modelUrl =
+          'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'
+
+        let poseLandmarker
+        try {
+          poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
+            runningMode: 'VIDEO',
+            numPoses: 1,
+          })
+        } catch {
+          poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
+            runningMode: 'VIDEO',
+            numPoses: 1,
+          })
+        }
 
         if (isCancelled) {
           poseLandmarker.close()
@@ -69,62 +84,88 @@ export default function CameraFeed({ onResults }) {
     }
   }, [])
 
-  // Predict frame loop
-  const predictFrame = useCallback(() => {
-    const video = videoRef.current
-    const canvas = canvasRef.current
-    const poseLandmarker = poseLandmarkerRef.current
+  // Run pose detection loop whenever the camera is active
+  useEffect(() => {
+    if (!isCameraActive) return undefined
 
-    if (
-      !video ||
-      !canvas ||
-      !poseLandmarker ||
-      video.readyState < 2 ||
-      video.paused ||
-      video.ended
-    ) {
+    let isRunning = true
+
+    const predictFrame = () => {
+      if (!isRunning) return
+
+      const video = videoRef.current
+      const canvas = canvasRef.current
+      const poseLandmarker = poseLandmarkerRef.current
+
+      if (
+        video &&
+        canvas &&
+        poseLandmarker &&
+        video.readyState >= 2 &&
+        video.videoWidth > 0 &&
+        video.videoHeight > 0 &&
+        !video.paused &&
+        !video.ended
+      ) {
+        if (
+          canvas.width !== video.videoWidth ||
+          canvas.height !== video.videoHeight
+        ) {
+          canvas.width = video.videoWidth
+          canvas.height = video.videoHeight
+        }
+
+        if (video.currentTime !== lastVideoTimeRef.current) {
+          lastVideoTimeRef.current = video.currentTime
+          const nowMs = performance.now()
+          const startTimeMs =
+            nowMs > lastDetectMsRef.current ? nowMs : lastDetectMsRef.current + 1
+          lastDetectMsRef.current = startTimeMs
+
+          try {
+            const results = poseLandmarker.detectForVideo(video, startTimeMs)
+            const ctx = canvas.getContext('2d')
+            if (ctx) {
+              const drawingUtils = new DrawingUtils(ctx)
+              ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+              if (results.landmarks && results.landmarks.length > 0) {
+                for (const landmarks of results.landmarks) {
+                  drawingUtils.drawLandmarks(landmarks, {
+                    radius: (data) =>
+                      DrawingUtils.lerp(data.from?.z || 0, -0.15, 0.1, 5, 1),
+                    color: '#00FF00',
+                    fillColor: '#FF0000',
+                  })
+                  drawingUtils.drawConnectors(
+                    landmarks,
+                    PoseLandmarker.POSE_CONNECTIONS,
+                    { color: '#00FFFF', lineWidth: 3 }
+                  )
+                }
+              }
+            }
+
+            onResultsRef.current?.(results)
+          } catch (err) {
+            console.warn('Pose frame detection skipped:', err)
+          }
+        }
+      }
+
       animationFrameIdRef.current = requestAnimationFrame(predictFrame)
-      return
-    }
-
-    // Match canvas dimensions to video
-    if (
-      canvas.width !== video.videoWidth ||
-      canvas.height !== video.videoHeight
-    ) {
-      canvas.width = video.videoWidth
-      canvas.height = video.videoHeight
-    }
-
-    const ctx = canvas.getContext('2d')
-    const drawingUtils = new DrawingUtils(ctx)
-
-    const startTimeMs = performance.now()
-    const results = poseLandmarker.detectForVideo(video, startTimeMs)
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-
-    if (results.landmarks && results.landmarks.length > 0) {
-      for (const landmarks of results.landmarks) {
-        drawingUtils.drawLandmarks(landmarks, {
-          radius: (data) => DrawingUtils.lerp(data.from?.z || 0, -0.15, 0.1, 5, 1),
-          color: '#00FF00',
-          fillColor: '#FF0000',
-        })
-        drawingUtils.drawConnectors(
-          landmarks,
-          PoseLandmarker.POSE_CONNECTIONS,
-          { color: '#00FFFF', lineWidth: 3 }
-        )
-      }
-
-      if (onResults) {
-        onResults(results)
-      }
     }
 
     animationFrameIdRef.current = requestAnimationFrame(predictFrame)
-  }, [onResults])
+
+    return () => {
+      isRunning = false
+      if (animationFrameIdRef.current) {
+        cancelAnimationFrame(animationFrameIdRef.current)
+        animationFrameIdRef.current = null
+      }
+    }
+  }, [isCameraActive])
 
   // Start Camera
   const startCamera = async () => {
@@ -139,10 +180,15 @@ export default function CameraFeed({ onResults }) {
         audio: false,
       })
 
+      streamRef.current = stream
+      lastVideoTimeRef.current = -1
+
       // Attempt to set camera zoom to wide/minimum if supported by hardware/browser
       const [videoTrack] = stream.getVideoTracks()
       if (videoTrack) {
-        const capabilities = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {}
+        const capabilities = videoTrack.getCapabilities
+          ? videoTrack.getCapabilities()
+          : {}
         if (capabilities.zoom) {
           try {
             await videoTrack.applyConstraints({
@@ -158,7 +204,6 @@ export default function CameraFeed({ onResults }) {
         videoRef.current.srcObject = stream
         await videoRef.current.play()
         setIsCameraActive(true)
-        animationFrameIdRef.current = requestAnimationFrame(predictFrame)
       }
     } catch (err) {
       console.error('Camera access error:', err)
@@ -189,6 +234,7 @@ export default function CameraFeed({ onResults }) {
       ctx?.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height)
     }
 
+    lastVideoTimeRef.current = -1
     setIsCameraActive(false)
   }
 

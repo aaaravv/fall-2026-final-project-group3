@@ -1,54 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { createUsernamePool } from '../data/usernameGenerator'
-import { STRETCH_LESSONS } from '../data/stretchLessons'
+import { createUsernamePool } from '../data/userGenerator'
 // bind profile fields to account shared with clubs and leaderboards
+import { readCurrentUser, saveCurrentUser } from '../data/currentUser'
 import {
-  getUserMobilityLevel,
-  getUserStreakDays,
-  readCurrentUser,
-  saveCurrentUser,
-} from '../data/currentUser'
+  addDaysToDateKey,
+  archiveWeeklyReportAndStartNew,
+  computeTotalActiveHoldMs,
+  computeWeeklyReport,
+  countCompletedLessonsToday,
+  createWeeklyGoalState,
+  formatShortDate,
+  formatTimeOfDay,
+  readPastWeeklyReports,
+  readSessionLogs,
+  readStoredLessons,
+  readWeeklyGoalState,
+} from '../data/lessonTracking'
 import './ProfilePage.css'
-import StretchMilestones from '../Components/StretchMilestones'
 import ProfileLessonProgress from './ProfileLessonProgress'
 
-const LESSON_STORAGE_KEY = 'stretchmaster_lesson_results_v1'
 const USER_STORAGE_KEYS = [
   'stretchmaster_user',
   'stretchmaster_current_user',
   'user',
 ]
 
-const MOBILITY_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000
-const MOBILITY_UPDATED_STORAGE_KEY = 'stretchmaster_mobility_updated_at'
-
-function readLastMobilityUpdateMs(currentUser) {
-  try {
-    const raw = window.localStorage.getItem(MOBILITY_UPDATED_STORAGE_KEY)
-    if (raw) {
-      const parsed = Number(raw)
-      if (Number.isFinite(parsed) && parsed > 0) return parsed
-    }
-  } catch {
-    // Ignore storage read errors
-  }
-
-  if (currentUser?.mobilityUpdatedAt) {
-    const fromUser = Date.parse(currentUser.mobilityUpdatedAt)
-    if (Number.isFinite(fromUser)) return fromUser
-  }
-
-  return null
-}
-
-function readStoredLessons() {
-  try {
-    const raw = window.localStorage.getItem(LESSON_STORAGE_KEY)
-    return raw ? JSON.parse(raw) : {}
-  } catch {
-    return {}
-  }
+function formatHoldSeconds(ms = 0) {
+  const safeMs = Number(ms)
+  return `${((Number.isFinite(safeMs) && safeMs > 0 ? safeMs : 0) / 1000).toFixed(1)}s`
 }
 
 function readSignedInUser() {
@@ -195,66 +175,6 @@ function ProfilePage() {
       }
     }
 
-  const [mobilityLevel, setMobilityLevel] = useState(() =>
-    String(getUserMobilityLevel(readCurrentUser())),
-  )
-  
-  const [profileNotice, setProfileNotice] = useState('')
-  // use signed-up profile's name and live leaderboard metrics
-
-  const trackedStreakDays = getUserStreakDays(user)
-  const [lastMobilityUpdateMs, setLastMobilityUpdateMs] = useState(() =>
-    readLastMobilityUpdateMs(readCurrentUser()),
-  )
-
-  const msSinceMobilityUpdate = lastMobilityUpdateMs
-    ? Date.now() - lastMobilityUpdateMs
-    : MOBILITY_COOLDOWN_MS
-  const canUpdateMobility = msSinceMobilityUpdate >= MOBILITY_COOLDOWN_MS
-  const daysUntilMobilityUnlock = canUpdateMobility
-    ? 0
-    : Math.max(
-        1,
-        Math.ceil((MOBILITY_COOLDOWN_MS - msSinceMobilityUpdate) / (24 * 60 * 60 * 1000)),
-      )
-
-  // Save mobility level at most once every 7 days while keeping streak read-only from tracked activity
-  function saveLeaderboardMetrics(event) {
-    event.preventDefault()
-
-    if (!canUpdateMobility) {
-      setProfileNotice(
-        `You can update your mobility level again in ${daysUntilMobilityUnlock} ${
-          daysUntilMobilityUnlock === 1 ? 'day' : 'days'
-        }.`,
-      )
-      return
-    }
-
-    const updatedAtIso = new Date().toISOString()
-    const updatedUser = saveCurrentUser({
-      mobilityLevel: Number(mobilityLevel),
-      stretchability: Number(mobilityLevel),
-      mobilityUpdatedAt: updatedAtIso,
-    })
-
-    if (!updatedUser) {
-      setProfileNotice('Your profile could not be saved in this browser.')
-      return
-    }
-
-    const nowMs = Date.now()
-    try {
-      window.localStorage.setItem(MOBILITY_UPDATED_STORAGE_KEY, String(nowMs))
-    } catch {
-      // Ignore storage write errors
-    }
-
-    setLastMobilityUpdateMs(nowMs)
-    setUser(updatedUser)
-    setProfileNotice('Mobility level saved. Next update available in 7 days.')
-  }
-
   // Temporary browser-only storage until Google OAuth and the database are connected.
   const [username, setUsername] = useState(
     () => window.localStorage.getItem('stretchmaster-username') || '',
@@ -315,6 +235,56 @@ function ProfilePage() {
     setAvatarPickerOpen(false)
   }
 
+  const [storedLessons, setStoredLessons] = useState(readStoredLessons)
+  const [sessionLogs, setSessionLogs] = useState(readSessionLogs)
+  const [weeklyGoalState, setWeeklyGoalState] = useState(readWeeklyGoalState)
+  const [pastWeeklyReports, setPastWeeklyReports] = useState(readPastWeeklyReports)
+  const [goalInput, setGoalInput] = useState('5')
+
+  useEffect(() => {
+    function syncFromStorage() {
+      setStoredLessons(readStoredLessons())
+      setSessionLogs(readSessionLogs())
+      setWeeklyGoalState(readWeeklyGoalState())
+      setPastWeeklyReports(readPastWeeklyReports())
+      setUser(readSignedInUser())
+    }
+
+    window.addEventListener('storage', syncFromStorage)
+    return () => window.removeEventListener('storage', syncFromStorage)
+  }, [])
+
+  const recordedLessons = Object.entries(storedLessons)
+    .filter(([, result]) => result && typeof result === 'object')
+    .map(([id, result]) => ({ ...result, id: result.id || id }))
+
+  const completedLessonsToday = countCompletedLessonsToday(sessionLogs)
+  const totalActiveHoldMs = computeTotalActiveHoldMs(sessionLogs, storedLessons)
+  const totalActiveHoldSeconds = (totalActiveHoldMs / 1000).toFixed(1)
+
+  const weeklyReport = computeWeeklyReport(weeklyGoalState, sessionLogs)
+
+  const weeklyGoalPct = weeklyReport
+    ? Math.min(
+        100,
+        Math.round(
+          (Math.min(weeklyReport.completedLessonsCount, weeklyReport.targetLessons) /
+            weeklyReport.targetLessons) *
+            100
+        )
+      )
+    : 0
+
+  function handleStartWeeklyGoal(event) {
+    event.preventDefault()
+    const target = Math.max(1, Math.min(100, Math.round(Number(goalInput) || 1)))
+    const nextGoal = weeklyReport?.isWeekEnded
+      ? archiveWeeklyReportAndStartNew(weeklyReport, target)
+      : createWeeklyGoalState(target)
+    setWeeklyGoalState(nextGoal)
+    setPastWeeklyReports(readPastWeeklyReports())
+  }
+
   const selectedAvatar = avatarOptions.find((avatar) => avatar.id === avatarId)
 
   return (
@@ -324,6 +294,7 @@ function ProfilePage() {
         to="/home"
         className="home-nav-arrow left-arrow"
         aria-label="Go to Home"
+        title="Home"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M15 5l-7 7 7 7" />
@@ -345,7 +316,7 @@ function ProfilePage() {
       <header className="profile-heading">
         <p className="profile-brand">StretchMaster</p>
         <h1>My profile</h1>
-        <p>Keep track of your lessons, programs, and weekly progress.</p>
+        <p>Keep track of your stretch lessons, hold time, and weekly progress.</p>
       </header>
 
       {usernameConfirmOpen && !username && (
@@ -466,50 +437,6 @@ function ProfilePage() {
         </button>
       </section>
 
-      {/* Club ranking metrics shared with club memberships */}
-      <section className="profile-card profile-ranking-metrics" aria-labelledby="leaderboard-metrics-title">
-        <div className="profile-section-heading">
-          <div>
-            <h2 id="leaderboard-metrics-title">Club ranking metrics</h2>
-            <p>
-              Streak is tracked automatically from your active stretching days; mobility can be updated once every 7 days.
-            </p>
-          </div>
-        </div>
-        <form onSubmit={saveLeaderboardMetrics}>
-          <label>
-            Mobility level
-            <select
-              value={mobilityLevel}
-              disabled={!canUpdateMobility}
-              onChange={(event) => setMobilityLevel(event.target.value)}
-            >
-              {[1, 2, 3, 4, 5].map((level) => (
-                <option key={level} value={level}>{level} of 5</option>
-              ))}
-            </select>
-          </label>
-          <div className="profile-readonly-metric">
-            <span>Stretch streak (tracked)</span>
-            <strong>
-              {trackedStreakDays} {trackedStreakDays === 1 ? 'day' : 'days'}
-            </strong>
-          </div>
-          <button type="submit" disabled={!canUpdateMobility}>
-            {canUpdateMobility
-              ? 'Save mobility level'
-              : `Locked (${daysUntilMobilityUnlock}d left)`}
-          </button>
-          {!canUpdateMobility && !profileNotice && (
-            <p role="status">
-              Mobility level can be updated again in {daysUntilMobilityUnlock}{' '}
-              {daysUntilMobilityUnlock === 1 ? 'day' : 'days'}.
-            </p>
-          )}
-          {profileNotice && <p role="status">{profileNotice}</p>}
-        </form>
-      </section>
-
       {avatarPickerOpen && (
         <ProfileDialog titleId="profile-avatar-picker-title" onClose={() => setAvatarPickerOpen(false)}>
           <div id="profile-avatar-picker">
@@ -558,178 +485,288 @@ function ProfilePage() {
 
       <section className="profile-stats" aria-label="Activity summary">
         <div className="profile-card profile-stat">
-          <span>Total sessions</span>
-          <strong>{totalSessions}</strong>
-          <p>Completed across your lessons &amp; programs</p>
+          <span>Lessons completed</span>
+          <strong>{completedLessonsToday}</strong>
+          <p>Completed today across your sessions</p>
         </div>
 
         <div className="profile-card profile-stat">
-          <span>This week</span>
-          <strong>{weeklySessions}</strong>
-          <p>Sessions completed this week</p>
-        </div>
-
-        <div className="profile-card profile-stat">
-          <span>My programs</span>
-          <strong>{programs.length}</strong>
-          <p>Programs in your routine</p>
+          <span>Active hold time</span>
+          <strong>{totalActiveHoldSeconds}s</strong>
+          <p>Total tracked hold time across sessions</p>
         </div>
       </section>
 
-      <section className="profile-card" aria-labelledby="weekly-progress-title">
-        <div className="profile-goal-overview">
-          <div
-            className="profile-goal-ring"
-            style={{ '--goal-progress': `${weeklyProgress}%` }}
-            aria-hidden="true"
-          >
-            <span>{weeklyTarget > 0 ? `${weeklyProgress}%` : '—'}</span>
-          </div>
-
-          <div className="profile-goal-content">
-            <h2 id="weekly-progress-title">Weekly goal</h2>
+      <section className="profile-card profile-weekly-card" aria-labelledby="weekly-progress-title">
+        {!weeklyGoalState ? (
+          <div className="profile-weekly-setup">
+            <h2 id="weekly-progress-title">Set your weekly lesson goal</h2>
             <p>
-              {weeklyTarget > 0
-                ? `${creditedSessions} of ${weeklyTarget} planned sessions completed`
-                : 'Your weekly goal will appear when you have a program.'}
+              Choose how many lessons you want to complete over the next 7 days. At the end of the week, you&apos;ll get a full 7-day report.
             </p>
-
-            <progress
-              className="profile-progress"
-              value={weeklyProgress}
-              max="100"
-              aria-label="Weekly session goal completion"
-            />
-
-            <p className="profile-goal-message" aria-live="polite">
-              {weeklyTarget === 0
-                ? 'No activity to display yet.'
-                : remainingSessions === 0
-                  ? 'All weekly goals met!'
-                  : `${remainingSessions} planned ${
-                      remainingSessions === 1 ? 'session' : 'sessions'
-                    } left this week.`}
-            </p>
-
-            <p className="profile-progress-note">
-              Each program counts toward its own weekly target.
-            </p>
-
-            <button
-                type="button"
-                className="profile-reset-goals"
-                onClick={() => setWeeklyTargets({})}
-              >
-                Reset sample goals
-              </button>
+            <form className="profile-weekly-form" onSubmit={handleStartWeeklyGoal}>
+              <label>
+                Lessons to complete this week
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={goalInput}
+                  onChange={(event) => setGoalInput(event.target.value)}
+                  required
+                />
+              </label>
+              <button type="submit">Start 7-day goal</button>
+            </form>
           </div>
-        </div>
-      </section>
+        ) : weeklyReport?.isWeekEnded ? (
+          <div className="profile-weekly-report">
+            <div className="profile-weekly-report-header">
+              <div>
+                <span
+                  className={`profile-badge ${
+                    weeklyReport.goalReached ? 'profile-badge-complete' : ''
+                  }`}
+                >
+                  {weeklyReport.goalReached ? 'Goal reached' : 'Week complete — goal not reached'}
+                </span>
+                <h2 id="weekly-progress-title">End-of-week report</h2>
+                <p>
+                  {formatShortDate(weeklyReport.weekStartDateKey)} –{' '}
+                  {formatShortDate(weeklyReport.lastDayDateKey)}
+                </p>
+              </div>
+            </div>
 
-      <section aria-labelledby="my-programs-title">
-        <div className="profile-programs-heading">
-          <h2 id="my-programs-title">My programs</h2>
+            <div className="profile-report-summary-grid">
+              <div className="profile-report-metric">
+                <span>Goal outcome</span>
+                <strong>
+                  {weeklyReport.completedLessonsCount} / {weeklyReport.targetLessons} lessons
+                </strong>
+                <small>
+                  {weeklyReport.incompleteLessonsCount} incomplete
+                </small>
+              </div>
+              <div className="profile-report-metric">
+                <span>Sessions taken</span>
+                <strong>{weeklyReport.sessionsCount}</strong>
+                <small>Total workout sessions</small>
+              </div>
+              <div className="profile-report-metric">
+                <span>Active hold time</span>
+                <strong>{formatHoldSeconds(weeklyReport.totalActiveHoldMs)}</strong>
+                <small>Tracked across the week</small>
+              </div>
+            </div>
 
-          <label className="profile-filter">
-            Show
-            <select
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-            >
-              <option value="all">All programs</option>
-              <option value="in-progress">Goal in progress</option>
-              <option value="goal-met">Weekly goal met</option>
-            </select>
-          </label>
-        </div>
+            <div className="profile-week-table-wrap">
+              <table className="profile-week-table">
+                <thead>
+                  <tr>
+                    <th>Day</th>
+                    <th>Sessions</th>
+                    <th>Completed / Incomplete</th>
+                    <th>Active hold</th>
+                    <th>Lessons &amp; times</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {weeklyReport.days.map((day) => (
+                    <tr key={day.dateKey}>
+                      <td>
+                        <strong>Day {day.dayNumber}</strong>
+                        <span className="profile-table-sub">{day.label}</span>
+                      </td>
+                      <td>{day.sessionsCount}</td>
+                      <td>
+                        {day.completedLessonsCount} complete · {day.incompleteLessonsCount} incomplete
+                      </td>
+                      <td>{formatHoldSeconds(day.activeHoldMs)}</td>
+                      <td>
+                        {day.lessons.length === 0 ? (
+                          <span className="profile-table-empty">No lessons</span>
+                        ) : (
+                          <ul className="profile-table-lessons">
+                            {day.lessons.map((item, idx) => (
+                              <li key={`${day.dateKey}-${idx}`}>
+                                <span
+                                  className={`profile-mini-status ${
+                                    item.status === 'complete' ? 'is-complete' : 'is-incomplete'
+                                  }`}
+                                >
+                                  {item.status}
+                                </span>{' '}
+                                {item.title}
+                                {item.completedAt ? ` (${formatTimeOfDay(item.completedAt)})` : ''}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-        {programs.length === 0 ? (
-          <div className="profile-card profile-empty">
-            <h3>No programs yet</h3>
-            <p>
-              Your programs and session progress will appear here once
-              you get started.
-            </p>
-          </div>
-        ) : filteredPrograms.length === 0 ? (
-          <div className="profile-card profile-empty">
-            <h3>No matching programs</h3>
-            <p>Choose another filter to see the rest of your programs.</p>
+            <form className="profile-weekly-form profile-weekly-form--next" onSubmit={handleStartWeeklyGoal}>
+              <label>
+                Set goal for new week
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={goalInput}
+                  onChange={(event) => setGoalInput(event.target.value)}
+                  required
+                />
+              </label>
+              <button type="submit">Start new weekly goal</button>
+            </form>
           </div>
         ) : (
-          <div className="profile-program-grid">
-            {filteredPrograms.map((program) => {
-              const goalMet =
-                program.sessionsThisWeek >= program.weeklyTarget
+          <div>
+            <div className="profile-goal-overview">
+              <div
+                className="profile-goal-ring"
+                style={{ '--goal-progress': `${weeklyGoalPct}%` }}
+                aria-hidden="true"
+              >
+                <span>{weeklyGoalPct}%</span>
+              </div>
 
-              return (
-                <article className="profile-card" key={program.id}>
-                  <span
-                    className={`profile-badge ${
-                      goalMet ? 'profile-badge-complete' : ''
-                    }`}
-                  >
-                    {goalMet ? 'Weekly goal met' : 'In progress'}
-                  </span>
+              <div className="profile-goal-content">
+                <h2 id="weekly-progress-title">Weekly lesson goal</h2>
+                <p>
+                  {weeklyReport.completedLessonsCount} of {weeklyReport.targetLessons}{' '}
+                  {weeklyReport.targetLessons === 1 ? 'lesson' : 'lessons'} completed (
+                  {formatShortDate(weeklyReport.weekStartDateKey)} –{' '}
+                  {formatShortDate(weeklyReport.lastDayDateKey)})
+                </p>
 
-                  <h3 className="profile-program-name">{program.name}</h3>
-                  <p>{program.focus}</p>
+                <progress
+                  className="profile-progress"
+                  value={weeklyGoalPct}
+                  max="100"
+                  aria-label="Weekly lesson goal completion"
+                />
 
-                  <label className="profile-goal-control">
-                    Weekly target
-                    <select
-                      value={program.weeklyTarget}
-                      onChange={(event) =>
-                        updateWeeklyTarget(program.id, event.target.value)
-                      }
-                      aria-label={`${program.name} weekly session target`}
-                    >
-                      {Array.from({ length: 7 }, (_, index) => index + 1).map(
-                        (target) => (
-                          <option key={target} value={target}>
-                            {target} {target === 1 ? 'session' : 'sessions'}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </label>
+                <p className="profile-goal-message" aria-live="polite">
+                  {weeklyReport.goalReached
+                    ? `Weekly goal reached in ${weeklyReport.sessionsCount} ${
+                        weeklyReport.sessionsCount === 1 ? 'session' : 'sessions'
+                      } (${formatHoldSeconds(weeklyReport.totalActiveHoldMs)} active hold)!`
+                    : `${Math.max(
+                        0,
+                        weeklyReport.targetLessons - weeklyReport.completedLessonsCount
+                      )} more to reach your goal • ${weeklyReport.sessionsCount} ${
+                        weeklyReport.sessionsCount === 1 ? 'session' : 'sessions'
+                      } • ${formatHoldSeconds(weeklyReport.totalActiveHoldMs)} active hold`}
+                </p>
+              </div>
+            </div>
 
-                  <div className="profile-program-progress">
-                    <span>This week</span>
-                    <strong>
-                      {program.sessionsThisWeek} / {program.weeklyTarget}{' '}
-                      {program.weeklyTarget === 1 ? 'session' : 'sessions'}
-                    </strong>
-                  </div>
-
-                  <progress
-                    className="profile-progress"
-                    value={Math.min(
-                      program.sessionsThisWeek,
-                      program.weeklyTarget,
-                    )}
-                    max={program.weeklyTarget}
-                    aria-label={`${program.name} weekly goal completion`}
-                  />
-
-                  <details className="profile-exercises">
-                    <summary>
-                      View exercises ({program.exercises.length})
-                    </summary>
-                    <ul>
-                      {program.exercises.map((exercise) => (
-                        <li key={exercise}>{exercise}</li>
-                      ))}
-                    </ul>
-                  </details>
-                </article>
-              )
-            })}
+            <div className="profile-week-table-wrap">
+              <table className="profile-week-table">
+                <thead>
+                  <tr>
+                    <th>Day</th>
+                    <th>Sessions</th>
+                    <th>Completed / Incomplete</th>
+                    <th>Active hold</th>
+                    <th>Lessons &amp; times</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {weeklyReport.days.map((day) => (
+                    <tr key={day.dateKey}>
+                      <td>
+                        <strong>Day {day.dayNumber}</strong>
+                        <span className="profile-table-sub">{day.label}</span>
+                      </td>
+                      <td>{day.sessionsCount}</td>
+                      <td>
+                        {day.completedLessonsCount} complete · {day.incompleteLessonsCount} incomplete
+                      </td>
+                      <td>{formatHoldSeconds(day.activeHoldMs)}</td>
+                      <td>
+                        {day.lessons.length === 0 ? (
+                          <span className="profile-table-empty">No lessons</span>
+                        ) : (
+                          <ul className="profile-table-lessons">
+                            {day.lessons.map((item, idx) => (
+                              <li key={`${day.dateKey}-${idx}`}>
+                                <span
+                                  className={`profile-mini-status ${
+                                    item.status === 'complete' ? 'is-complete' : 'is-incomplete'
+                                  }`}
+                                >
+                                  {item.status}
+                                </span>{' '}
+                                {item.title}
+                                {item.completedAt ? ` (${formatTimeOfDay(item.completedAt)})` : ''}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </section>
-      <ProfileLessonProgress />
-      <StretchMilestones showDemo={false} />
+
+      {pastWeeklyReports.length > 0 && (
+        <section className="profile-card profile-past-reports" aria-label="Past weekly reports">
+          <h2>Past weekly reports</h2>
+          <div className="profile-past-report-list">
+            {pastWeeklyReports.map((report) => (
+              <details key={report.id} className="profile-exercises">
+                <summary>
+                  {formatShortDate(report.weekStartDateKey)} –{' '}
+                  {formatShortDate(addDaysToDateKey(report.weekEndDateKey, -1))} ·{' '}
+                  {report.completedLessonsCount}/{report.targetLessons} lessons ·{' '}
+                  {report.sessionsCount} sessions ·{' '}
+                  {formatHoldSeconds(report.totalActiveHoldMs)} hold ·{' '}
+                  {report.goalReached ? 'Goal reached' : 'Not reached'}
+                </summary>
+                <div className="profile-week-table-wrap">
+                  <table className="profile-week-table">
+                    <thead>
+                      <tr>
+                        <th>Day</th>
+                        <th>Sessions</th>
+                        <th>Completed / Incomplete</th>
+                        <th>Active hold</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(report.days || []).map((day) => (
+                        <tr key={day.dateKey}>
+                          <td>
+                            <strong>Day {day.dayNumber}</strong> ({day.label})
+                          </td>
+                          <td>{day.sessionsCount}</td>
+                          <td>
+                            {day.completedLessonsCount} complete · {day.incompleteLessonsCount} incomplete
+                          </td>
+                          <td>{formatHoldSeconds(day.activeHoldMs)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <ProfileLessonProgress lessons={recordedLessons} />
     </main>
   )
 }
