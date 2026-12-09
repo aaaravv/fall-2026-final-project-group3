@@ -77,10 +77,10 @@ const avatarOptions = [
   { id: 'cat', label: 'Cat', emoji: '🐱' },
 
   // Hunter's collection
-  { id: 'monkey', label: 'Monkey', emoji: '🐵' },
-  { id: 'unicorn', label: 'Unicorn', emoji: '🦄' },
-  { id: 'dragon', label: 'Dragon', emoji: '🐲' },
-  { id: 'whale', label: 'Whale', emoji: '🐳' },
+  { id: 'monkey', label: 'Monkey', image: '/avatars/hunter/black.jpg' },
+  { id: 'unicorn', label: 'Unicorn', image: '/avatars/hunter/grass.jpg' },
+  { id: 'dragon', label: 'Dragon', image: '/avatars/hunter/ilia.jpg' },
+  { id: 'whale', label: 'Whale', image: '/avatars/hunter/IMG_3741.jpg' },
 ]
 
 const developerCollections = [
