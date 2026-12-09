@@ -11,6 +11,7 @@ import {
 import './ProfilePage.css'
 import StretchMilestones from '../Components/StretchMilestones'
 import ProfileLessonProgress from './ProfileLessonProgress'
+import ProfilePerformance from '../Components/ProfilePerformance'
 
 const LESSON_STORAGE_KEY = 'stretchmaster_lesson_results_v1'
 const USER_STORAGE_KEYS = [
@@ -561,6 +562,7 @@ function ProfilePage() {
         </button>
       </section>
 
+      <ProfilePerformance storedLessons={storedLessons} />
       {/* // edi ranking metrics shared with club memberships */}
       <section className="profile-card profile-ranking-metrics" aria-labelledby="leaderboard-metrics-title">
         <div className="profile-section-heading">
