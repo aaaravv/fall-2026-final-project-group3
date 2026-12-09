@@ -57,6 +57,7 @@ function getInitials(name = '') {
 }
 
 // Keep avatar IDs stable so existing saved selections continue to work.
+// note to devs: if adding a picture to your selection, you need to change avatarImages.js also, pls
 const avatarOptions = [
   // Dylan's collection
   { id: 'fox', label: 'Car', image: '/avatars/dylan/car.jpg' },
@@ -77,10 +78,10 @@ const avatarOptions = [
   { id: 'cat', label: 'Cat', emoji: '🐱' },
 
   // Hunter's collection
-  { id: 'monkey', label: 'Monkey', image: '/avatars/hunter/black.jpg' },
-  { id: 'unicorn', label: 'Unicorn', image: '/avatars/hunter/grass.jpg' },
-  { id: 'dragon', label: 'Dragon', image: '/avatars/hunter/ilia.jpg' },
-  { id: 'whale', label: 'Whale', image: '/avatars/hunter/IMG_3741.jpg' },
+  { id: 'black', label: 'Black', image: '/avatars/hunter/black.jpg' },
+  { id: 'grass', label: 'Grass', image: '/avatars/hunter/grass.jpg' },
+  { id: 'ilia', label: 'Ilia', image: '/avatars/hunter/ilia.jpg' },
+  { id: 'IMG_3741', label: 'IMG_3741', image: '/avatars/hunter/IMG_3741.jpg' },
 ]
 
 const developerCollections = [

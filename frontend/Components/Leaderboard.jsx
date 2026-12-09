@@ -27,7 +27,7 @@ export function Leaderboard({
           {leaderboardData.map((player, index) => (
             <div
               key={`${player.name}-${index}`}
-              className={`leaderboard-row ${
+              className={`leaderboard-row ${player.profilePicture || player.avatarUrl ? 'has-avatar' : ''} ${
                 (player.userId === currentUserId ||
                   (!player.userId && player.name === currentUser))
                   ? 'current-user'
@@ -37,6 +37,13 @@ export function Leaderboard({
               <span className="rank">
                 {getRankDisplay(player.rank ?? index + 1)}
               </span>
+              {(player.profilePicture || player.avatarUrl) && (
+                <img
+                  className="leaderboard-avatar"
+                  src={player.profilePicture || player.avatarUrl}
+                  alt=""
+                />
+              )}
 
               <span className="player-name">
                 {player.name}

@@ -5,6 +5,7 @@ import type { Database } from '../database.types.js';
 import { requireAuthenticatedUser } from '../authMiddleware.js';
 
 const MAX_CLUB_MEMBERS = 15;
+const MAX_BACKGROUND_IMAGE_LENGTH = 2_100_000;
 
 function hashClubPassword(password: string): string {
     const salt = randomBytes(16).toString('hex');
@@ -159,10 +160,31 @@ export function createClubsRouter(db: Kysely<Database>, isProduction: boolean): 
             const user = await requireAuthenticatedUser(db, req, res, isProduction);
             if (!user) return;
 
-            const body = req.body as { name?: unknown } | undefined;
-            const name = typeof body?.name === 'string' ? body.name.trim() : '';
-            if (name.length < 2 || name.length > 60) {
-                res.status(400).json({ error: 'Club name must be between 2 and 60 characters.' });
+            const body = req.body as { name?: unknown; backgroundImage?: unknown } | undefined;
+            const updates: { name?: string; background_image?: string | null } = {};
+
+            if (body?.name !== undefined) {
+                const name = typeof body.name === 'string' ? body.name.trim() : '';
+                if (name.length < 2 || name.length > 60) {
+                    res.status(400).json({ error: 'Club name must be between 2 and 60 characters.' });
+                    return;
+                }
+                updates.name = name;
+            }
+
+            if (body?.backgroundImage !== undefined) {
+                if (
+                    typeof body.backgroundImage !== 'string' ||
+                    body.backgroundImage.length > MAX_BACKGROUND_IMAGE_LENGTH
+                ) {
+                    res.status(400).json({ error: 'Club background image is invalid or too large.' });
+                    return;
+                }
+                updates.background_image = body.backgroundImage || null;
+            }
+
+            if (Object.keys(updates).length === 0) {
+                res.status(400).json({ error: 'A club name or background image is required.' });
                 return;
             }
 
@@ -177,18 +199,24 @@ export function createClubsRouter(db: Kysely<Database>, isProduction: boolean): 
                 return;
             }
             if (club.creator_user_id !== user.id) {
-                res.status(403).json({ error: 'Only the club creator can rename this club.' });
+                res.status(403).json({ error: 'Only the club creator can update this club.' });
                 return;
             }
 
             const updated = await db
                 .updateTable('clubs')
-                .set({ name })
+                .set(updates)
                 .where('id', '=', club.id)
-                .returning(['id', 'name'])
+                .returning(['id', 'name', 'background_image'])
                 .executeTakeFirstOrThrow();
 
-            res.json({ club: updated });
+            res.json({
+                club: {
+                    id: updated.id,
+                    name: updated.name,
+                    backgroundImage: updated.background_image ?? '',
+                },
+            });
         } catch (error) {
             next(error);
         }

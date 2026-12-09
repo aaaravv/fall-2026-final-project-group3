@@ -7,6 +7,7 @@ import {
   getUserStreakDays,
   readCurrentUser,
 } from '../data/currentUser'
+import { getAvatarImageById } from '../data/avatarImages'
 import { Leaderboard } from '../Components/Leaderboard'
 
 const CLUBS_STORAGE_KEY = 'stretchmaster.clubs'
@@ -83,6 +84,12 @@ function ClubLeaderboardPage() {
     return {
       ...member,
       ...(isCurrentUser ? { userId: profileId, name: profileName } : {}),
+      profilePicture:
+        (isCurrentUser && profile.profilePicture) ||
+        (isCurrentUser && getAvatarImageById(profile.avatarId)) ||
+        member.profilePicture ||
+        getAvatarImageById(member.avatarId) ||
+        '',
       totalMinutes,
       streakDays,
     }
