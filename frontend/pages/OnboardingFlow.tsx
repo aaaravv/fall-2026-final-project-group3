@@ -1,12 +1,8 @@
-const React = require('react') as typeof import('react');
-const { useCallback, useEffect, useRef, useState } = React;
-const { useNavigate } = require('react-router-dom') as typeof import('react-router-dom');
-// @ts-ignore CSS imports are handled by the bundler.
-require('./OnboardingFlow.css');
-const { getSessionToken, setSessionToken } = require('../data/api') as {
-    getSessionToken: () => string;
-    setSessionToken: (token: string) => void;
-};
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import './OnboardingFlow.css';
+import { getSessionToken, setSessionToken } from '../data/api';
 
 const runtimeEnv = (globalThis as typeof globalThis & {
     process?: { env?: Record<string, string | undefined> };
@@ -239,14 +235,14 @@ const OnboardingFlow = () => {
     }, [handleGoogleCredential, step]);
 
     // Handle input changes for the form fields
-    const handleInputChange = (e: import('react').ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setFormData({
             ...formData,
             [e.target.name]: e.target.value
         });
     };
 
-    const handleProfileSubmit = async (e: import('react').FormEvent) => {
+    const handleProfileSubmit = async (e: FormEvent) => {
         e.preventDefault();
         if (!API_BASE_URL) {
             setProfileError('Profile saving is not configured. Add the backend URL to .env.local and restart the app.');
@@ -360,4 +356,4 @@ const OnboardingFlow = () => {
     )
 }
 
-module.exports = { OnboardingFlow };
+export { OnboardingFlow };

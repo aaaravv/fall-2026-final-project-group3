@@ -65,7 +65,7 @@ if (isProduction) {
     app.set('trust proxy', 1);
 }
 app.use(cors({ origin: frontendOrigin, credentials: true }));
-app.use(express.json({ limit: '10kb' }));
+app.use(express.json({ limit: '3mb' }));
 app.use('/api/progress', progressRouter);
 app.use('/api/lessons', createLessonsRouter(db, isProduction));
 app.use('/api/clubs', createClubsRouter(db, isProduction));

@@ -7,6 +7,7 @@ import {
   getUserStreakDays,
   readCurrentUser,
 } from '../data/currentUser'
+import { getAvatarImageById } from '../data/avatarImages'
 
 // show capped member counts and keep just the expandable club leaderboard
 const CLUBS_PER_PAGE = 15
@@ -37,8 +38,16 @@ function prepareClubs(clubList, profile = readCurrentUser() ?? {}) {
           userId: profileId,
           name: profileName,
           email: profile.email ?? member.email ?? '',
-          profilePicture: profile.profilePicture ?? member.profilePicture ?? '',
         } : {}),
+        profilePicture: isCurrentUser
+          ? (
+            profile.profilePicture ||
+            getAvatarImageById(profile.avatarId) ||
+            member.profilePicture ||
+            getAvatarImageById(member.avatarId) ||
+            ''
+          )
+          : member.profilePicture || getAvatarImageById(member.avatarId) || '',
         totalMinutes: isCurrentUser
           ? Number(profile.totalMinutes ?? member.totalMinutes ?? 0)
           : Number(member.totalMinutes ?? 0),
@@ -162,6 +171,7 @@ function normalizeBackendClub(club) {
       userId: member.userId != null ? String(member.userId) : '',
       name: member.name || 'Member',
       avatarId: member.avatarId || '',
+      profilePicture: getAvatarImageById(member.avatarId),
       totalMinutes: Number(member.totalMinutes ?? 0),
       streakDays: Number(member.streakDays ?? 0),
     })),
@@ -442,7 +452,7 @@ function ClubsPage() {
   }
   // join clubs without a per-club capacity and persist profile-linked ownership
 
-  function uploadBackground(clubId, file) { // upload user pictures, functions define type and size fo pictures
+  function uploadBackground(clubId, file) {
     if (!file) return
     if (!file.type.startsWith('image/')) {
       setNotice({ clubId, text: 'Choose an image file for the club background.' })
@@ -454,9 +464,26 @@ function ClubsPage() {
     }
 
     const reader = new FileReader()
-    reader.onload = () => {
+    reader.onload = async () => {
       if (typeof reader.result !== 'string') {
         setNotice({ clubId, text: 'The image could not be read. Please try another file.' })
+        return
+      }
+
+      if (isBackendConfigured()) {
+        try {
+          await apiRequest(`/api/clubs/${encodeURIComponent(clubId)}`, {
+            method: 'PATCH',
+            body: { backgroundImage: reader.result },
+          })
+          await refreshClubsFromBackend()
+          setNotice({ clubId, text: 'Club background updated.' })
+        } catch (error) {
+          setNotice({
+            clubId,
+            text: error instanceof Error ? error.message : 'Unable to save club background.',
+          })
+        }
         return
       }
 
