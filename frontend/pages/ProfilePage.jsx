@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { createUsernamePool } from '../data/usernameGenerator'
 import { STRETCH_LESSONS } from '../data/stretchLessons'
 // bind profile fields to account shared with clubs and leaderboards
 import {
@@ -19,91 +20,26 @@ const USER_STORAGE_KEYS = [
   'user',
 ]
 
-const usernameAdjectives = [
- 'Swift', 'Brave', 'Cosmic', 'Lucky', 'Mighty', 'Silent', 'Golden', 'Frosty',
-  'Clever', 'Wild', 'Neon', 'Rapid', 'Happy', 'Calm', 'Epic', 'Bold',
-  'Jade', 'Amber', 'Silver', 'Azure', 'Gentle', 'Bright', 'Sunny', 'Steady',
-  'Nimble', 'Quiet', 'Lunar', 'Solar', 'Vivid', 'Agile', 'Royal', 'Kind',
-  'Fierce', 'Electric', 'Velvet', 'Crimson', 'Cobalt', 'Emerald', 'Obsidian', 'Astral',
-  'Zesty', 'Turbo', 'Hyper', 'Witty', 'Sly', 'Daring', 'Fearless', 'Jolly',
-  'Breezy', 'Crisp', 'Mellow', 'Snappy', 'Plucky', 'Valiant', 'Radiant', 'Mystic',
-  'Phantom', 'Shadow', 'Thunder', 'Stormy', 'Misty', 'Coral', 'Violet', 'Indigo',
-  'Scarlet', 'Ivory', 'Bronze', 'Platinum', 'Copper', 'Steel', 'Titanium', 'Dapper',
-  'Fancy', 'Groovy', 'Funky', 'Chill', 'Cozy', 'Lively', 'Peppy', 'Perky',
-  'Chipper', 'Spunky', 'Gutsy', 'Hardy', 'Sturdy', 'Tough', 'Rugged', 'Sleek',
-  'Smooth', 'Sharp', 'Keen', 'Slick', 'Flashy', 'Snazzy', 'Classy', 'Noble',
-  'Gallant', 'Heroic', 'Loyal', 'True', 'Honest', 'Cheerful', 'Gleeful', 'Upbeat',
-  'Bouncy', 'Spry', 'Fleet', 'Brisk', 'Zippy', 'Starlit', 'Moonlit', 'Sunlit',
-  'Dewy', 'Frosted', 'Icy', 'Blazing', 'Fiery', 'Smoky', 'Earthy', 'Oceanic',
-  'Alpine', 'Desert', 'Tropical', 'Arctic', 'Nordic', 'Celtic', 'Spartan', 'Trojan',
-  'Titan', 'Apex', 'Prime', 'Ultra', 'Mega', 'Super', 'Omega', 'Alpha',
-  'Zen', 'Serene', 'Tranquil', 'Placid', 'Peaceful', 'Dreamy', 'Airy', 'Cloudy',
-  'Windy', 'Gusty', 'Rainy', 'Snowy', 'Sunny', 'Dawn', 'Dusk', 'Twilight',
-  'Midnight', 'Nocturnal', 'Celestial', 'Nebular', 'Galactic', 'Stellar', 'Orbital', 'Quantum',
-  'Atomic', 'Sonic', 'Kinetic', 'Dynamic', 'Static', 'Magnetic', 'Plasma', 'Laser',
-  'Cyber', 'Pixel', 'Retro', 'Vintage', 'Classic', 'Modern', 'Future', 'Timeless',
-  'Ancient', 'Mythic', 'Fabled', 'Legendary', 'Grand', 'Majestic', 'Regal', 'Sovereign',
-  'Imperial', 'Baron', 'Knightly', 'Valorous', 'Stalwart', 'Dauntless', 'Intrepid', 'Resolute',
-  'Tenacious', 'Fierce', 'Savage', 'Untamed', 'Feral', 'Primal', 'Rogue', 'Maverick',
-  'Rebel', 'Outlaw', 'Nomad', 'Wandering', 'Roaming', 'Drifting', 'Soaring', 'Gliding',
-  'Diving', 'Leaping', 'Bounding', 'Sprinting', 'Dashing', 'Rushing', 'Surging', 'Roaring',
-  'Howling', 'Prowling', 'Stalking', 'Lurking', 'Hidden', 'Secret', 'Stealthy', 'Covert',
-  'Cryptic', 'Enigmatic', 'Arcane', 'Runic', 'Eldritch', 'Eerie', 'Spooky', 'Spectral',
-  'Ghostly', 'Hollow', 'Sunken', 'Deep', 'Abyssal', 'Tidal', 'Coastal', 'Riverine',
-].map((s) => s.trim().replace(/^./, (c) => c.toUpperCase()))
+const MOBILITY_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000
+const MOBILITY_UPDATED_STORAGE_KEY = 'stretchmaster_mobility_updated_at'
 
-const usernameNouns = [
-  'Falcon', 'Otter', 'Panda', 'Tiger', 'Wolf', 'Fox', 'Raven', 'Dragon',
-  'Penguin', 'Koala', 'Dolphin', 'Badger', 'Eagle', 'Turtle', 'Bear', 'Lynx',
-  'Hawk', 'Owl', 'Lion', 'Leopard', 'Cheetah', 'Jaguar', 'Puma', 'Cougar',
-  'Rabbit', 'Hare', 'Squirrel', 'Chipmunk', 'Beaver', 'Moose', 'Elk', 'Deer',
-  'Bison', 'Buffalo', 'Rhino', 'Hippo', 'Giraffe', 'Zebra', 'Elephant', 'Camel',
-  'Llama', 'Alpaca', 'Gecko', 'Iguana', 'Chameleon', 'Frog', 'Toad', 'Newt',
-  'Salamander', 'Shark', 'Whale', 'Orca', 'Seal', 'Walrus', 'Narwhal', 'Octopus',
-  'Squid', 'Manta', 'Ray', 'Seahorse', 'Starfish', 'Crab', 'Lobster', 'Butterfly',
-  'Moth', 'Bee', 'Firefly', 'Beetle', 'Cricket', 'Finch', 'Sparrow', 'Robin',
-  'Wren', 'Heron', 'Crane', 'Swan', 'Goose', 'Duck', 'Pelican', 'Puffin',
-  'Toucan', 'Parrot', 'Macaw', 'Peacock', 'Phoenix', 'Griffin', 'Pegasus', 'Unicorn',
-  'Comet', 'Meteor', 'Nova', 'Star', 'Moon', 'Planet', 'Galaxy', 'Voyager',
-  'Ranger', 'Explorer', 'Pilot', 'Captain', 'Summit', 'Canyon', 'River', 'Glacier',
-  'Wolverine', 'Weasel', 'Ferret', 'Stoat', 'Mink', 'Marten', 'Raccoon', 'Opossum',
-  'Armadillo', 'Porcupine', 'Hedgehog', 'Kangaroo', 'Wallaby', 'Wombat', 'Platypus', 'Sloth',
-  'Anteater', 'Pangolin', 'Meerkat', 'Mongoose', 'Jackal', 'Coyote', 'Hyena', 'Bobcat',
-  'Ocelot', 'Caracal', 'Serval', 'Panther', 'Mastiff', 'Husky', 'Samoyed', 'Shiba',
-  'Corgi', 'Beagle', 'Collie', 'Terrier', 'Whippet', 'Greyhound', 'Crow', 'Magpie',
-  'Jay', 'Kingfisher', 'Albatross', 'Condor', 'Vulture', 'Osprey', 'Kestrel', 'Woodpecker',
-  'Hummingbird', 'Flamingo', 'Stork', 'Ibis', 'Spoonbill', 'Loon', 'Grebe', 'Tortoise',
-  'Terrapin', 'Basilisk', 'Komodo', 'Skink', 'Axolotl', 'Sturgeon', 'Marlin', 'Barracuda',
-  'Piranha', 'Swordfish', 'Nebula', 'Orbit', 'Eclipse', 'Solstice', 'Equinox', 'Zenith',
-  'Horizon', 'Vortex', 'Cascade', 'Rapids', 'Lagoon', 'Fjord', 'Tundra', 'Meadow',
-  'Prairie', 'Savanna', 'Volcano', 'Geyser', 'Avalanche', 'Monsoon', 'Cyclone', 'Tempest',
-  'Zephyr', 'Breeze', 'Gale', 'Blizzard', 'Hailstorm', 'Thunderbolt', 'Lightning', 'Aurora',
-  'Mirage', 'Oasis', 'Dune', 'Mesa', 'Plateau', 'Ridge', 'Peak', 'Crest',
-  'Crag', 'Cliff', 'Cavern', 'Grotto', 'Hollow', 'Grove', 'Thicket', 'Timber',
-  'Redwood', 'Sequoia', 'Cedar', 'Cypress', 'Willow', 'Aspen', 'Birch', 'Maple',
-  'Oak', 'Pine', 'Spruce', 'Fir', 'Bamboo', 'Lotus', 'Orchid', 'Thistle',
-  'Fern', 'Moss', 'Lichen', 'Acorn', 'Pebble', 'Boulder', 'Granite', 'Quartz',
-  'Onyx', 'Opal', 'Topaz', 'Sapphire', 'Ruby', 'Garnet', 'Jasper', 'Agate',
-  'Flint', 'Obsidian', 'Cobalt', 'Sentinel', 'Guardian', 'Warden', 'Knight', 'Paladin',
-  'Archer', 'Hunter', 'Tracker', 'Scout', 'Pathfinder', 'Pioneer', 'Mariner', 'Sailor',
-  'Navigator', 'Skipper', 'Admiral', 'Corsair', 'Privateer', 'Buccaneer', 'Viking', 'Spartan',
-  'Samurai', 'Ronin', 'Shogun', 'Ninja', 'Monk', 'Sage', 'Oracle', 'Druid',
-  'Wizard', 'Sorcerer', 'Alchemist', 'Artisan', 'Smith', 'Forger', 'Tinker', 'Builder',
-  'Strider', 'Sprinter', 'Vaulter', 'Climber', 'Diver', 'Swimmer', 'Surfer', 'Skater',
-  'Rider', 'Jumper', 'Leaper', 'Glider', 'Runner', 'Hiker', 'Mountaineer', 'Explorer',
-].map((s) => s.trim().replace(/^./, (c) => c.toUpperCase()))
-
-
-// Shuffle all combinations once, then draw without replacement.
-function createUsernamePool() {
-  const pool = [...new Set(usernameAdjectives.flatMap((adjective) =>
-    usernameNouns.flatMap((noun) => [`${adjective}${noun}`, `${noun}${adjective}`]),
-  ))]
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[pool[i], pool[j]] = [pool[j], pool[i]]
+function readLastMobilityUpdateMs(currentUser) {
+  try {
+    const raw = window.localStorage.getItem(MOBILITY_UPDATED_STORAGE_KEY)
+    if (raw) {
+      const parsed = Number(raw)
+      if (Number.isFinite(parsed) && parsed > 0) return parsed
+    }
+  } catch {
+    // Ignore storage read errors
   }
-  return pool
+
+  if (currentUser?.mobilityUpdatedAt) {
+    const fromUser = Date.parse(currentUser.mobilityUpdatedAt)
+    if (Number.isFinite(fromUser)) return fromUser
+  }
+
+  return null
 }
 
 function readStoredLessons() {
@@ -206,27 +142,6 @@ const developerCollections = [
   { name: 'Hunter', avatars: avatarOptions.slice(12, 16) },
 ]
 
-const demoPrograms = [
-  {
-    id: 'upper-body',
-    name: 'Upper body mobility',
-    focus: 'Shoulders and upper body',
-    sessionsThisWeek: 2,
-    weeklyTarget: 3,
-    totalSessions: 6,
-    exercises: ['Shoulder stretch', 'Cross-body stretch'],
-  },
-  {
-    id: 'lower-body',
-    name: 'Lower body flexibility',
-    focus: 'Legs and lower body',
-    sessionsThisWeek: 1,
-    weeklyTarget: 1,
-    totalSessions: 2,
-    exercises: ['Hamstring stretch', 'Calf stretch'],
-  },
-]
-
 function ProfileDialog({ children, titleId, onClose }) {
   const dialogRef = useRef(null)
 
@@ -251,9 +166,6 @@ function ProfileDialog({ children, titleId, onClose }) {
 
 // > Profile page component
 function ProfilePage() {
-  const [filter, setFilter] = useState('all')
-  const [weeklyTargets, setWeeklyTargets] = useState({})
-  const [storedLessons] = useState(readStoredLessons)
   // use signed-up profile's name and live leaderboard metrics
   const [user, setUser] = useState(readSignedInUser)
   // Navigation hook for programmatic routing
@@ -286,11 +198,62 @@ function ProfilePage() {
   const [mobilityLevel, setMobilityLevel] = useState(() =>
     String(getUserMobilityLevel(readCurrentUser())),
   )
-  const [streakDays, setStreakDays] = useState(() =>
-    String(getUserStreakDays(readCurrentUser())),
-  )
+  
   const [profileNotice, setProfileNotice] = useState('')
   // use signed-up profile's name and live leaderboard metrics
+
+  const trackedStreakDays = getUserStreakDays(user)
+  const [lastMobilityUpdateMs, setLastMobilityUpdateMs] = useState(() =>
+    readLastMobilityUpdateMs(readCurrentUser()),
+  )
+
+  const msSinceMobilityUpdate = lastMobilityUpdateMs
+    ? Date.now() - lastMobilityUpdateMs
+    : MOBILITY_COOLDOWN_MS
+  const canUpdateMobility = msSinceMobilityUpdate >= MOBILITY_COOLDOWN_MS
+  const daysUntilMobilityUnlock = canUpdateMobility
+    ? 0
+    : Math.max(
+        1,
+        Math.ceil((MOBILITY_COOLDOWN_MS - msSinceMobilityUpdate) / (24 * 60 * 60 * 1000)),
+      )
+
+  // Save mobility level at most once every 7 days while keeping streak read-only from tracked activity
+  function saveLeaderboardMetrics(event) {
+    event.preventDefault()
+
+    if (!canUpdateMobility) {
+      setProfileNotice(
+        `You can update your mobility level again in ${daysUntilMobilityUnlock} ${
+          daysUntilMobilityUnlock === 1 ? 'day' : 'days'
+        }.`,
+      )
+      return
+    }
+
+    const updatedAtIso = new Date().toISOString()
+    const updatedUser = saveCurrentUser({
+      mobilityLevel: Number(mobilityLevel),
+      stretchability: Number(mobilityLevel),
+      mobilityUpdatedAt: updatedAtIso,
+    })
+
+    if (!updatedUser) {
+      setProfileNotice('Your profile could not be saved in this browser.')
+      return
+    }
+
+    const nowMs = Date.now()
+    try {
+      window.localStorage.setItem(MOBILITY_UPDATED_STORAGE_KEY, String(nowMs))
+    } catch {
+      // Ignore storage write errors
+    }
+
+    setLastMobilityUpdateMs(nowMs)
+    setUser(updatedUser)
+    setProfileNotice('Mobility level saved. Next update available in 7 days.')
+  }
 
   // Temporary browser-only storage until Google OAuth and the database are connected.
   const [username, setUsername] = useState(
@@ -352,79 +315,7 @@ function ProfilePage() {
     setAvatarPickerOpen(false)
   }
 
-  // save mobility and streak values consumed by each club leaderboard
-  function saveLeaderboardMetrics(event) {
-    event.preventDefault()
-    const updatedUser = saveCurrentUser({
-      mobilityLevel: Number(mobilityLevel),
-      stretchability: Number(mobilityLevel),
-      streakDays: Number(streakDays),
-    })
-    if (!updatedUser) {
-      setProfileNotice('Your profile could not be saved in this browser.')
-      return
-    }
-
-    setUser(updatedUser)
-    setProfileNotice('Mobility and streak saved. Your club ranks are up to date.')
-  }
-  // save mobility and streak values consumed by each club leaderboard
-
   const selectedAvatar = avatarOptions.find((avatar) => avatar.id === avatarId)
-  const displayName = username || (user.name !== 'Member' ? user.name : 'Your profile')
-
-  const completedLessonCount = useMemo(() => {
-    return STRETCH_LESSONS.filter((lesson) => storedLessons[lesson.id]).length
-  }, [storedLessons])
-
-  const programs = demoPrograms.map((program) => ({
-    ...program,
-    weeklyTarget: weeklyTargets[program.id] ?? program.weeklyTarget,
-  }))
-
-  function updateWeeklyTarget(programId, value) {
-    const target = Number(value)
-
-    if (!Number.isInteger(target) || target < 1 || target > 7) return
-
-    setWeeklyTargets((previous) => ({
-      ...previous,
-      [programId]: target,
-    }))
-  }
-
-  const weeklySessions =
-    programs.reduce((total, program) => total + program.sessionsThisWeek, 0) +
-    completedLessonCount
-
-  const weeklyTarget = programs.reduce(
-    (total, program) => total + program.weeklyTarget,
-    0,
-  )
-
-  const totalSessions =
-    programs.reduce((total, program) => total + program.totalSessions, 0) +
-    completedLessonCount
-
-  const creditedSessions = programs.reduce(
-    (total, program) =>
-      total + Math.min(program.sessionsThisWeek, program.weeklyTarget),
-    0,
-  )
-
-  const remainingSessions = weeklyTarget - creditedSessions
-
-  const weeklyProgress = weeklyTarget > 0
-    ? Math.min(Math.round((creditedSessions / weeklyTarget) * 100), 100)
-    : 0
-
-  const filteredPrograms = programs.filter((program) => {
-    const goalMet = program.sessionsThisWeek >= program.weeklyTarget
-
-    if (filter === 'in-progress') return !goalMet
-    if (filter === 'goal-met') return goalMet
-    return true
-  })
 
   return (
     <main className="profile-page">
@@ -434,7 +325,21 @@ function ProfilePage() {
         className="home-nav-arrow left-arrow"
         aria-label="Go to Home"
       >
-        ←
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+      </Link>
+
+      {/* Right Arrow to Clubs */}
+      <Link
+        to="/clubs"
+        className="home-nav-arrow right-arrow"
+        aria-label="Go to Clubs"
+        title="Clubs"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 5l7 7-7 7" />
+        </svg>
       </Link>
 
       <header className="profile-heading">
@@ -561,12 +466,14 @@ function ProfilePage() {
         </button>
       </section>
 
-      {/* // edi ranking metrics shared with club memberships */}
+      {/* Club ranking metrics shared with club memberships */}
       <section className="profile-card profile-ranking-metrics" aria-labelledby="leaderboard-metrics-title">
         <div className="profile-section-heading">
           <div>
             <h2 id="leaderboard-metrics-title">Club ranking metrics</h2>
-            <p>These values appear on your profile and update your club rankings.</p>
+            <p>
+              Streak is tracked automatically from your active stretching days; mobility can be updated once every 7 days.
+            </p>
           </div>
         </div>
         <form onSubmit={saveLeaderboardMetrics}>
@@ -574,6 +481,7 @@ function ProfilePage() {
             Mobility level
             <select
               value={mobilityLevel}
+              disabled={!canUpdateMobility}
               onChange={(event) => setMobilityLevel(event.target.value)}
             >
               {[1, 2, 3, 4, 5].map((level) => (
@@ -581,21 +489,26 @@ function ProfilePage() {
               ))}
             </select>
           </label>
-          <label>
-            Stretch streak (days)
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={streakDays}
-              onChange={(event) => setStreakDays(event.target.value)}
-            />
-          </label>
-          <button type="submit">Save ranking metrics</button>
+          <div className="profile-readonly-metric">
+            <span>Stretch streak (tracked)</span>
+            <strong>
+              {trackedStreakDays} {trackedStreakDays === 1 ? 'day' : 'days'}
+            </strong>
+          </div>
+          <button type="submit" disabled={!canUpdateMobility}>
+            {canUpdateMobility
+              ? 'Save mobility level'
+              : `Locked (${daysUntilMobilityUnlock}d left)`}
+          </button>
+          {!canUpdateMobility && !profileNotice && (
+            <p role="status">
+              Mobility level can be updated again in {daysUntilMobilityUnlock}{' '}
+              {daysUntilMobilityUnlock === 1 ? 'day' : 'days'}.
+            </p>
+          )}
           {profileNotice && <p role="status">{profileNotice}</p>}
         </form>
       </section>
-      {/* // edit ranking metrics shared with club memberships */}
 
       {avatarPickerOpen && (
         <ProfileDialog titleId="profile-avatar-picker-title" onClose={() => setAvatarPickerOpen(false)}>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import CameraFeed from '../Components/CameraFeed'
+import { Link } from 'react-router-dom'
 import {
   STRETCH_LESSONS,
   evaluateStretchFrame,
@@ -189,6 +190,29 @@ function Home() {
         activeLesson ? 'home-container--focus' : ''
       }`}
     >
+    {/* Left Arrow to Clubs */}
+    <Link
+      to="/clubs"
+      className="home-nav-arrow left-arrow"
+      aria-label="Go to Clubs"
+      title="Clubs"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 5l-7 7 7 7" />
+      </svg>
+    </Link>
+   {/* Right Arrow to Profile */}
+   <Link
+      to="/profile"
+      className="home-nav-arrow right-arrow"
+      aria-label="Go to Profile"
+      title="Profile"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 5l7 7-7 7" />
+      </svg>
+    </Link>
+      
       {/* Left Column: Stretch Lesson Cards */}
       <aside className="home-sidebar left-sidebar">
         <h2>Lessons</h2>
