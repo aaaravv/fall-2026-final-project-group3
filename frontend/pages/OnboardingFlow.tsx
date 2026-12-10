@@ -1,31 +1,29 @@
-const React = require('react') as typeof import('react');
-const { useCallback, useEffect, useRef, useState } = React;
-const { useNavigate } = require('react-router-dom') as typeof import('react-router-dom');
-const { createUsernamePool } = require('../data/userGenerator') as {
-    createUsernamePool: () => string[];
-};
-// @ts-ignore CSS imports are handled by the bundler.
-require('./OnboardingFlow.css');
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import './OnboardingFlow.css';
+import { getSessionToken, setSessionToken } from '../data/api';
+import { createUsernamePool } from '../data/userGenerator';
 
 const runtimeEnv = (globalThis as typeof globalThis & {
     process?: { env?: Record<string, string | undefined> };
 }).process?.env ?? {};
-const GOOGLE_CLIENT_ID = runtimeEnv.VITE_GOOGLE_CLIENT_ID;
-const API_BASE_URL = runtimeEnv.VITE_API_BASE_URL;
+const viteEnv = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env ?? {};
+const GOOGLE_CLIENT_ID = viteEnv.VITE_GOOGLE_CLIENT_ID ?? runtimeEnv.VITE_GOOGLE_CLIENT_ID;
+const API_BASE_URL = viteEnv.VITE_API_BASE_URL ?? runtimeEnv.VITE_API_BASE_URL;
 const USER_STORAGE_KEY = 'stretchmaster_current_user';
 
 interface GoogleCredentialResponse {
     credential?: string;
 }
 
-function saveCurrentUser(userData: { firstName?: string; stretchability?: string }) {
+function saveCurrentUser(userData: { firstName?: string }) {
     try {
         const existingRaw = window.localStorage.getItem(USER_STORAGE_KEY);
         const existing = existingRaw ? JSON.parse(existingRaw) : {};
         const nextUser = {
             ...existing,
             ...(userData.firstName !== undefined ? { firstName: userData.firstName, name: userData.firstName } : {}),
-            ...(userData.stretchability !== undefined ? { stretchability: userData.stretchability } : {}),
         };
         window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
     } catch {
@@ -69,8 +67,7 @@ const OnboardingFlow = () => {
     const googleButtonRef = useRef<HTMLDivElement>(null);
     //
     const [formData, setFormData] = useState({
-        firstName: '',
-        stretchability: '3'
+        firstName: ''
     });
     const [usernamePool, setUsernamePool] = useState<string[]>(createUsernamePool);
     const [usernameIndex, setUsernameIndex] = useState(0);
@@ -101,8 +98,10 @@ const OnboardingFlow = () => {
 
             try {
                 const apiBaseUrl = API_BASE_URL.replace(/\/+$/, '');
+                const token = getSessionToken();
                 const res = await fetch(`${apiBaseUrl}/api/auth/me`, {
-                    credentials: 'include'
+                    credentials: 'include',
+                    headers: token ? { Authorization: `Bearer ${token}` } : undefined
                 });
 
                 if (isCancelled) return;
@@ -111,12 +110,9 @@ const OnboardingFlow = () => {
                     const data = await res.json();
                     if (data.user) {
                         // User is authenticated; check if they already set up their profile
-                        if (data.user.stretchability) {
+                        if (data.user.firstName) {
                             navigate('/home', { replace: true });
                             return;
-                        }
-                        if (data.user.firstName) {
-                            setFormData((prev) => ({ ...prev, firstName: data.user.firstName }));
                         }
                         setStep('profile');
                         return;
@@ -167,7 +163,10 @@ const OnboardingFlow = () => {
                 throw new Error(`Sign-in failed (HTTP ${backendResponse.status}). Please try again.`);
             }
 
-            const result: { user?: { firstName?: string | null } } = await backendResponse.json();
+            const result: { sessionToken?: string; user?: { firstName?: string | null } } = await backendResponse.json();
+            if (result.sessionToken) {
+                setSessionToken(result.sessionToken);
+            }
             const googleFirstName = result.user?.firstName;
             if (googleFirstName) {
                 setFormData((current) => ({ ...current, firstName: googleFirstName }));
@@ -252,14 +251,14 @@ const OnboardingFlow = () => {
     }, [handleGoogleCredential, step]);
 
     // Handle input changes for the form fields
-    const handleInputChange = (e: import('react').ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setFormData({
             ...formData,
             [e.target.name]: e.target.value
         });
     };
 
-    const handleProfileSubmit = async (e: import('react').FormEvent) => {
+    const handleProfileSubmit = async (e: FormEvent) => {
         e.preventDefault();
         if (!API_BASE_URL) {
             setProfileError('Profile saving is not configured. Add the backend URL to .env.local and restart the app.');
@@ -270,13 +269,16 @@ const OnboardingFlow = () => {
         setIsSavingProfile(true);
         try {
             const apiBaseUrl = API_BASE_URL.replace(/\/+$/, '');
+            const token = getSessionToken();
             const response = await fetch(`${apiBaseUrl}/api/profile`, {
                 method: 'POST',
                 credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {})
+                },
                 body: JSON.stringify({
-                    firstName: formData.firstName,
-                    stretchability: Number(formData.stretchability)
+                    firstName: generatedUsername
                 })
             });
 
@@ -293,15 +295,8 @@ const OnboardingFlow = () => {
                 throw new Error(message);
             }
 
-            const chosenName = formData.firstName.trim() || generatedUsername;
-            try {
-                window.localStorage.setItem('stretchmaster-username', generatedUsername);
-            } catch {
-                // Ignore storage errors
-            }
             saveCurrentUser({
-                firstName: chosenName,
-                stretchability: formData.stretchability,
+                firstName: generatedUsername,
             });
             setStep('complete');
         } catch (error) {
@@ -371,23 +366,6 @@ const OnboardingFlow = () => {
                             />
                         </div>
 
-                        {/* 1-5 stretch scale */}
-                        <div className="input-group">
-                            <label>Stretchability (1-5)</label>
-                            <select  
-                                name="stretchability" 
-                                value={formData.stretchability} 
-                                onChange={handleInputChange} 
-                                className="stretch-select"
-                            >
-                                <option value="1">1 - Brick wall(Can't reach shins)</option>
-                                <option value="2">2 - Getting there(Can reach ankles)</option>
-                                <option value="3">3 - Moderate(Can touch toes with bent knee)</option>
-                                <option value="4">4 - Flexible(Can touch toes)</option>
-                                <option value="5">5 - Gummy worm(Grabbing the bottom of your feet)</option>
-                            </select>
-                        </div>
-
                         <button type="submit" className="submit-btn" disabled={isSavingProfile}>
                             {isSavingProfile ? 'Saving...' : 'Save Profile'}
                         </button>
@@ -409,4 +387,4 @@ const OnboardingFlow = () => {
     )
 }
 
-module.exports = { OnboardingFlow };
+export { OnboardingFlow };

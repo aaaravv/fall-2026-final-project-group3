@@ -5,6 +5,7 @@
   "scripts": {
     "migrate": "tsx src/migrate.ts up",
     "migrate:down": "tsx src/migrate.ts down",
+    "migrate:reset": "tsx src/migrate.ts reset",
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
     "typecheck": "tsc --noEmit"

@@ -3,7 +3,7 @@ import type { Database } from '../src/database.types.js';
 
 export async function up(db: Kysely<Database>): Promise<void> {
     await db.schema
-        .createTable('sessions')
+        .createTable('auth_sessions')
         .addColumn('id', 'bigint', (column) =>
             column.generatedAlwaysAsIdentity().primaryKey()
         )
@@ -19,5 +19,5 @@ export async function up(db: Kysely<Database>): Promise<void> {
 }
 
 export async function down(db: Kysely<Database>): Promise<void> {
-    await db.schema.dropTable('sessions').ifExists().execute();
+    await db.schema.dropTable('auth_sessions').ifExists().execute();
 }

@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { apiRequest, isBackendConfigured } from '../data/api'
 
 const LESSON_STORAGE_KEY = 'stretchmaster_lesson_results_v1'
 
@@ -33,7 +35,34 @@ function formatCompletedDate(completedAt) {
 }
 
 function ProfileLessonProgress({ lessons: propLessons }) {
-  const rawLessons = Array.isArray(propLessons) ? propLessons : readStoredLessons()
+  const [remoteLessons, setRemoteLessons] = useState(null)
+
+  useEffect(() => {
+    if (Array.isArray(propLessons) || !isBackendConfigured()) return undefined
+    let isCancelled = false
+
+    apiRequest('/api/lessons/progress')
+      .then((data) => {
+        if (isCancelled || !Array.isArray(data?.completions)) return
+        setRemoteLessons(
+          data.completions.map((c) => ({
+            id: c.lessonId,
+            totalHoldMs: (Number(c.holdSeconds) || 0) * 1000,
+            status: 'complete',
+            completedAt: c.completedAt,
+          }))
+        )
+      })
+      .catch(() => {})
+
+    return () => {
+      isCancelled = true
+    }
+  }, [propLessons])
+
+  const rawLessons = Array.isArray(propLessons)
+    ? propLessons
+    : remoteLessons ?? (isBackendConfigured() ? [] : readStoredLessons())
   const lessons = [...rawLessons].sort((a, b) => {
     const aTime = Date.parse(a.completedAt || '') || 0
     const bTime = Date.parse(b.completedAt || '') || 0

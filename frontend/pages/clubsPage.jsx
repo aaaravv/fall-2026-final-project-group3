@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { clubs as starterClubs } from '../data/clubsData'
 import { Link } from 'react-router-dom'
+import { apiRequest, isBackendConfigured } from '../data/api'
 import {
   getCurrentUserId,
-  getUserMobilityLevel,
   getUserStreakDays,
   readCurrentUser,
 } from '../data/currentUser'
+import { getAvatarImageById } from '../data/avatarImages'
 
 // show capped member counts and keep just the expandable club leaderboard
 const CLUBS_PER_PAGE = 15
@@ -37,11 +38,19 @@ function prepareClubs(clubList, profile = readCurrentUser() ?? {}) {
           userId: profileId,
           name: profileName,
           email: profile.email ?? member.email ?? '',
-          profilePicture: profile.profilePicture ?? member.profilePicture ?? '',
         } : {}),
-        mobilityLevel: isCurrentUser
-          ? getUserMobilityLevel(profile)
-          : member.mobilityLevel ?? Math.max(1, 5 - ((memberIndex + clubIndex) % 5)),
+        profilePicture: isCurrentUser
+          ? (
+            profile.profilePicture ||
+            getAvatarImageById(profile.avatarId) ||
+            member.profilePicture ||
+            getAvatarImageById(member.avatarId) ||
+            ''
+          )
+          : member.profilePicture || getAvatarImageById(member.avatarId) || '',
+        totalMinutes: isCurrentUser
+          ? Number(profile.totalMinutes ?? member.totalMinutes ?? 0)
+          : Number(member.totalMinutes ?? 0),
         streakDays: isCurrentUser
           ? getUserStreakDays(profile)
           : member.streakDays ?? Math.max(0, 28 - ((memberIndex * 5 + clubIndex * 2) % 25)),
@@ -113,6 +122,9 @@ function getAvatarImage(member) {
 
 // refresh active account's club metrics whenever club directory loads
 function loadClubState(profile = readCurrentUser() ?? {}) {
+  if (isBackendConfigured()) {
+    return { clubs: [], storageError: '' }
+  }
   try {
     const savedClubs = window.localStorage.getItem(STORAGE_KEY)
     if (!savedClubs) {
@@ -146,6 +158,26 @@ function sortMembers(members, metric) {
   return [...members].sort((first, second) => second[metric] - first[metric])
 }
 
+function normalizeBackendClub(club) {
+  return {
+    id: String(club.id),
+    name: club.name,
+    isAdminClub: Boolean(club.isAdminClub),
+    creatorId: club.creatorUserId != null ? String(club.creatorUserId) : '',
+    creatorName: club.creatorName || 'Member',
+    hasPassword: Boolean(club.hasPassword),
+    backgroundImage: club.backgroundImage || '',
+    members: (club.members ?? []).map((member) => ({
+      userId: member.userId != null ? String(member.userId) : '',
+      name: member.name || 'Member',
+      avatarId: member.avatarId || '',
+      profilePicture: getAvatarImageById(member.avatarId),
+      totalMinutes: Number(member.totalMinutes ?? 0),
+      streakDays: Number(member.streakDays ?? 0),
+    })),
+  }
+}
+
 function ClubsPage() {
   // resolve account identity used by all membership and ownership actions
   const profile = readCurrentUser() ?? {}
@@ -164,6 +196,42 @@ function ClubsPage() {
   const [nameError, setNameError] = useState('')
   const [notice, setNotice] = useState(null)
 
+  async function refreshClubsFromBackend() {
+    if (!isBackendConfigured()) return
+    const data = await apiRequest('/api/clubs')
+    if (Array.isArray(data?.clubs)) {
+      setClubState({
+        clubs: data.clubs.map(normalizeBackendClub),
+        storageError: '',
+      })
+    }
+  }
+
+  useEffect(() => {
+    if (!isBackendConfigured()) return undefined
+    let isCancelled = false
+
+    apiRequest('/api/clubs')
+      .then((data) => {
+        if (isCancelled || !Array.isArray(data?.clubs)) return
+        setClubState({
+          clubs: data.clubs.map(normalizeBackendClub),
+          storageError: '',
+        })
+      })
+      .catch((error) => {
+        if (isCancelled) return
+        setClubState((previous) => ({
+          ...previous,
+          storageError: error instanceof Error ? error.message : 'Unable to load clubs from server.',
+        }))
+      })
+
+    return () => {
+      isCancelled = true
+    }
+  }, [])
+
   const { clubs, storageError } = clubState
   const pageCount = Math.max(1, Math.ceil(clubs.length / CLUBS_PER_PAGE))
   const visibleClubs = clubs.slice(
@@ -173,6 +241,7 @@ function ClubsPage() {
 
   function saveClubs(nextClubs) {
     setClubState((previous) => ({ ...previous, clubs: nextClubs }))
+    if (isBackendConfigured()) return
 
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextClubs))
@@ -187,10 +256,38 @@ function ClubsPage() {
   }
 
   // enforce 15-member club limit while retaining profile-linked membership
-  function joinClub(club) {
+  async function joinClub(club) {
     const alreadyJoined = club.members.some((member) =>
       member.userId === currentUserId ||
       (!member.userId && member.name === currentUserName))
+
+    if (isBackendConfigured()) {
+      try {
+        if (alreadyJoined) {
+          await apiRequest(`/api/clubs/${encodeURIComponent(club.id)}/leave`, { method: 'POST' })
+          await refreshClubsFromBackend()
+          setNotice({ clubId: club.id, text: 'You left this club.' })
+        } else {
+          let password = ''
+          if (club.hasPassword) {
+            password = window.prompt(`Enter password for "${club.name}":`) ?? ''
+          }
+          await apiRequest(`/api/clubs/${encodeURIComponent(club.id)}/join`, {
+            method: 'POST',
+            body: password ? { password } : {},
+          })
+          await refreshClubsFromBackend()
+          setNotice({ clubId: club.id, text: 'You joined this club!' })
+        }
+      } catch (error) {
+        setNotice({
+          clubId: club.id,
+          text: error instanceof Error ? error.message : 'Unable to update club membership.',
+        })
+      }
+      return
+    }
+
     if (alreadyJoined) {
       saveClubs(clubs.map((item) => item.id === club.id
         ? {
@@ -214,7 +311,7 @@ function ClubsPage() {
       name: currentUserName,
       email: profile.email ?? '',
       profilePicture: profile.profilePicture ?? '',
-      mobilityLevel: getUserMobilityLevel(profile),
+      totalMinutes: Number(profile.totalMinutes ?? 0),
       streakDays: getUserStreakDays(profile),
     }
     saveClubs(clubs.map((item) => item.id === club.id
@@ -223,12 +320,34 @@ function ClubsPage() {
     setNotice({ clubId: club.id, text: 'You joined this club!' })
   }
 
-  function createClub(event) {
+  async function createClub(event) {
     event.preventDefault()
     const name = newClubName.trim()
     if (!name) return
     if (clubs.some((club) => club.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase())) {
       setNameError('A club with this name already exists.')
+      return
+    }
+
+    if (isBackendConfigured()) {
+      try {
+        const result = await apiRequest('/api/clubs', {
+          method: 'POST',
+          body: { name },
+        })
+        await refreshClubsFromBackend()
+        const createdId = result?.club?.id != null ? String(result.club.id) : null
+        setCurrentPage(1)
+        if (createdId) {
+          setExpandedClubs((previous) => ({ ...previous, [createdId]: true }))
+          setNotice({ clubId: createdId, text: 'Club created. You are its creator.' })
+        }
+        setNewClubName('')
+        setNameError('')
+        setShowCreateForm(false)
+      } catch (error) {
+        setNameError(error instanceof Error ? error.message : 'Unable to create club.')
+      }
       return
     }
 
@@ -244,7 +363,7 @@ function ClubsPage() {
         name: currentUserName,
         email: profile.email ?? '',
         profilePicture: profile.profilePicture ?? '',
-        mobilityLevel: getUserMobilityLevel(profile),
+        totalMinutes: Number(profile.totalMinutes ?? 0),
         streakDays: getUserStreakDays(profile),
       }],
     }
@@ -262,13 +381,30 @@ function ClubsPage() {
     setEditedClubName(club.name)
   }
 
-  function saveClubName(event, clubId) {
+  async function saveClubName(event, clubId) {
     event.preventDefault()
     const name = editedClubName.trim()
     if (!name) return
     if (clubs.some((club) => club.id !== clubId
       && club.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase())) {
       setNameError('A club with this name already exists.')
+      return
+    }
+
+    if (isBackendConfigured()) {
+      try {
+        await apiRequest(`/api/clubs/${encodeURIComponent(clubId)}`, {
+          method: 'PATCH',
+          body: { name },
+        })
+        await refreshClubsFromBackend()
+        setEditingClubId(null)
+        setEditedClubName('')
+        setNameError('')
+        setNotice({ clubId, text: 'Club name updated.' })
+      } catch (error) {
+        setNameError(error instanceof Error ? error.message : 'Unable to rename club.')
+      }
       return
     }
 
@@ -288,12 +424,27 @@ function ClubsPage() {
       : club))
   }
 
-  function deleteClub(club) {
+  async function deleteClub(club) {
     if (
       club.isAdminClub ||
       (club.creatorId !== currentUserId && club.creatorName !== currentUserName)
     ) return
     if (!window.confirm(`Delete "${club.name}"? This cannot be undone.`)) return
+
+    if (isBackendConfigured()) {
+      try {
+        await apiRequest(`/api/clubs/${encodeURIComponent(club.id)}`, {
+          method: 'DELETE',
+        })
+        await refreshClubsFromBackend()
+      } catch (error) {
+        setNotice({
+          clubId: club.id,
+          text: error instanceof Error ? error.message : 'Unable to delete club.',
+        })
+      }
+      return
+    }
 
     const remainingClubs = clubs.filter((item) => item.id !== club.id)
     saveClubs(remainingClubs)
@@ -301,7 +452,7 @@ function ClubsPage() {
   }
   // join clubs without a per-club capacity and persist profile-linked ownership
 
-  function uploadBackground(clubId, file) { // upload user pictures, functions define type and size fo pictures
+  function uploadBackground(clubId, file) {
     if (!file) return
     if (!file.type.startsWith('image/')) {
       setNotice({ clubId, text: 'Choose an image file for the club background.' })
@@ -313,9 +464,26 @@ function ClubsPage() {
     }
 
     const reader = new FileReader()
-    reader.onload = () => {
+    reader.onload = async () => {
       if (typeof reader.result !== 'string') {
         setNotice({ clubId, text: 'The image could not be read. Please try another file.' })
+        return
+      }
+
+      if (isBackendConfigured()) {
+        try {
+          await apiRequest(`/api/clubs/${encodeURIComponent(clubId)}`, {
+            method: 'PATCH',
+            body: { backgroundImage: reader.result },
+          })
+          await refreshClubsFromBackend()
+          setNotice({ clubId, text: 'Club background updated.' })
+        } catch (error) {
+          setNotice({
+            clubId,
+            text: error instanceof Error ? error.message : 'Unable to save club background.',
+          })
+        }
         return
       }
 
@@ -393,7 +561,7 @@ function ClubsPage() {
       ) : (
         <div className="clubs-grid">
           {visibleClubs.map((club) => {
-            const metric = clubMetrics[club.id] ?? 'mobilityLevel'
+            const metric = clubMetrics[club.id] ?? 'totalMinutes'
             const sortedMembers = sortMembers(club.members, metric)
             const leaderboardTop = sortedMembers.slice(0, 3)
             // identify active account's membership and creator permissions
@@ -505,10 +673,10 @@ function ClubsPage() {
                       aria-label={`Ranking metric for ${club.name}`}
                       onClick={() => setMetric(
                         club.id,
-                        metric === 'mobilityLevel' ? 'streakDays' : 'mobilityLevel',
+                        metric === 'totalMinutes' ? 'streakDays' : 'totalMinutes',
                       )}
                     >
-                      <span className="club-metric-label mobility-label">Mobility</span>
+                      <span className="club-metric-label mobility-label">Minutes</span>
                       <span className="club-metric-label streak-label">Streak</span>
                       <span className="club-metric-thumb" aria-hidden="true" />
                     </button>
@@ -525,8 +693,8 @@ function ClubsPage() {
                           />
                           <span className="club-podium-name">{member.name}</span>
                           <strong className="club-podium-score">
-                            {metric === 'mobilityLevel'
-                              ? `${member.mobilityLevel} mobility`
+                            {metric === 'totalMinutes'
+                              ? `${member.totalMinutes ?? 0} min`
                               : `${member.streakDays} day${member.streakDays === 1 ? '' : 's'}`}
                           </strong>
                           <span className="club-podium-step">
@@ -565,8 +733,8 @@ function ClubsPage() {
                             />
                             <span className="club-full-name">{member.name}</span>
                             <span className="club-full-score">
-                              {metric === 'mobilityLevel'
-                                ? `${member.mobilityLevel} mobility`
+                              {metric === 'totalMinutes'
+                                ? `${member.totalMinutes ?? 0} min`
                                 : `${member.streakDays} day${member.streakDays === 1 ? '' : 's'}`}
                             </span>
                           </li>

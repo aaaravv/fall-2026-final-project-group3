@@ -9,13 +9,60 @@ import {
 } from '../data/stretchLessons'
 import {
   appendSessionLog,
+  getEasternDateKey,
   getLocalDateKey,
   readStoredLessons,
   saveStoredLessons,
 } from '../data/lessonTracking'
 // keep account streak current for club rankings
 import { getUserStreakDays, readCurrentUser, saveCurrentUser } from '../data/currentUser'
+import { apiRequest } from '../data/api'
 import './Home.css'
+
+async function syncCompletedSessionToBackend(startedAt, endedAt, records) {
+  if (!records || records.length === 0) return
+
+  try {
+    await apiRequest('/api/sessions', {
+      method: 'POST',
+      body: {
+        startedAt,
+        endedAt,
+        lessons: records.map((rec) => ({
+          lessonId: rec.id,
+          holdSeconds: Math.round((Number(rec.totalHoldMs) || 0) / 1000),
+          completed: rec.status === 'complete',
+        })),
+      },
+    })
+  } catch (error) {
+    console.error('Unable to sync completed session to backend.', error)
+  }
+
+  for (const rec of records) {
+    if (rec.status !== 'complete' && (Number(rec.totalHoldMs) || 0) <= 0) continue
+    try {
+      const data = await apiRequest(
+        `/api/lessons/${encodeURIComponent(rec.id)}/complete`,
+        {
+          method: 'POST',
+          body: {
+            holdSeconds: Math.round((Number(rec.totalHoldMs) || 0) / 1000),
+          },
+        }
+      )
+      if (data?.stats) {
+        saveCurrentUser({
+          totalMinutes: data.stats.totalMinutes,
+          streakDays: data.stats.streakDays,
+          lastActiveDate: data.stats.lastActiveDate,
+        })
+      }
+    } catch (error) {
+      console.error('Unable to sync lesson completion to backend.', error)
+    }
+  }
+}
 
 function formatSeconds(ms = 0) {
   const safeMs = Number(ms)
@@ -32,7 +79,7 @@ function recordStretchingDay() {
   const user = readCurrentUser()
   if (!user) return
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = getEasternDateKey()
   if (user.lastActiveDate === today) return
 
   const previousDate = user.lastActiveDate
@@ -63,6 +110,7 @@ function Home() {
   ])
   const [isDragOverPack, setIsDragOverPack] = useState(false)
   const [activeSession, setActiveSession] = useState(null)
+  const [lastSessionReport, setLastSessionReport] = useState(null)
   const [sessionNotice, setSessionNotice] = useState('')
   const [lessonRemainingMs, setLessonRemainingMs] = useState(0)
 
@@ -207,9 +255,22 @@ function Home() {
         lessons: updatedRecords,
       })
 
+      void syncCompletedSessionToBackend(
+        activeSession.startedAt,
+        finishedAt,
+        updatedRecords
+      )
+
       const completedCount = updatedRecords.filter(
         (rec) => rec.status === 'complete'
       ).length
+      setLastSessionReport({
+        completedAt: finishedAt,
+        totalActiveHoldMs,
+        completedCount,
+        totalCount: updatedRecords.length,
+        lessons: updatedRecords,
+      })
       setSessionNotice(
         `Session saved: ${completedCount} of ${updatedRecords.length} ${
           updatedRecords.length === 1 ? 'lesson' : 'lessons'
@@ -333,6 +394,7 @@ function Home() {
   const handleStartSession = () => {
     if (activeSession || sessionPack.length === 0) return
     setSessionNotice('')
+    setLastSessionReport(null)
     const firstItem = sessionPack[0]
     const firstLesson =
       STRETCH_LESSONS.find((l) => l.id === firstItem?.lessonId) || null
@@ -553,7 +615,56 @@ function Home() {
       {/* Center Column: Camera + Bottom-Left Stretch Card */}
       <section className="home-center">
         <div className="camera-placeholder">
-          <CameraFeed onResults={handlePoseResults} />
+          {!activeSession && lastSessionReport ? (
+            <div className="session-report-card" role="region" aria-label="Session report">
+              <div className="session-report-header">
+                <div>
+                  <h2>Session Report</h2>
+                  <p>
+                    {lastSessionReport.completedCount} of {lastSessionReport.totalCount}{' '}
+                    {lastSessionReport.totalCount === 1 ? 'lesson' : 'lessons'} completed ·{' '}
+                    {formatSeconds(lastSessionReport.totalActiveHoldMs)} active hold
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="session-report-dismiss-btn"
+                  onClick={() => setLastSessionReport(null)}
+                >
+                  Back to Camera
+                </button>
+              </div>
+
+              <div className="session-report-list">
+                {lastSessionReport.lessons.map((rec, index) => (
+                  <article className="session-report-item" key={`${rec.id}-${index}`}>
+                    <div className="session-report-item-top">
+                      <strong>
+                        {index + 1}. {rec.title}
+                      </strong>
+                      <span
+                        className={`session-report-badge ${
+                          rec.status === 'complete' ? 'is-complete' : 'is-incomplete'
+                        }`}
+                      >
+                        {rec.status === 'complete' ? 'Complete' : 'Incomplete'}
+                      </span>
+                    </div>
+                    <div className="session-report-metrics">
+                      <span>Score: <strong>{rec.completionPct}%</strong></span>
+                      <span>Peak proximity: <strong>{Math.round(rec.peakProximity)}%</strong></span>
+                      <span>
+                        On-target: <strong>{formatSeconds(rec.onTargetHoldMs)}</strong> / {rec.targetHoldSeconds}s
+                      </span>
+                      <span>Active hold: <strong>{formatSeconds(rec.totalHoldMs)}</strong></span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <CameraFeed onResults={handlePoseResults} isActive={Boolean(activeSession)} />
+          )}
         </div>
 
         {activeLesson && currentPackItem && (

@@ -11,11 +11,10 @@ export async function up(db: Kysely<Database>): Promise<void> {
         .addUniqueConstraint('users_google_sub_unique', ['google_sub'])
         .addColumn('email', 'text', (column) => column.notNull())
         .addColumn('first_name', 'text')
-        .addColumn('stretchability', 'smallint')
-        .addCheckConstraint(
-            'users_stretchability_range',
-            sql`stretchability BETWEEN 1 AND 5`
-        )
+        .addColumn('avatar_id', 'text')
+        .addColumn('total_minutes', 'integer', (col) => col.notNull().defaultTo(0))
+        .addColumn('streak_days', 'integer', (col) => col.notNull().defaultTo(0))
+        .addColumn('last_active_date', 'date')
         .addColumn('created_at', 'timestamptz', (column) =>
             column.notNull().defaultTo(sql`now()`)
         )

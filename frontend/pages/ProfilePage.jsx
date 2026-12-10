@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { createUsernamePool } from '../data/userGenerator'
 // bind profile fields to account shared with clubs and leaderboards
 import { readCurrentUser, saveCurrentUser } from '../data/currentUser'
+import { apiRequest, clearSessionToken, isBackendConfigured } from '../data/api'
 import {
   addDaysToDateKey,
   archiveWeeklyReportAndStartNew,
@@ -20,11 +21,7 @@ import {
 import './ProfilePage.css'
 import ProfileLessonProgress from './ProfileLessonProgress'
 
-const USER_STORAGE_KEYS = [
-  'stretchmaster_user',
-  'stretchmaster_current_user',
-  'user',
-]
+const USER_STORAGE_KEY = 'stretchmaster_current_user'
 
 function formatHoldSeconds(ms = 0) {
   const safeMs = Number(ms)
@@ -45,35 +42,6 @@ function readSignedInUser() {
         'Member',
     }
   }
-
-  for (const key of USER_STORAGE_KEYS) {
-    try {
-      const raw = window.localStorage.getItem(key)
-      if (!raw) continue
-      const parsed = JSON.parse(raw)
-      if (parsed && typeof parsed === 'object') {
-        const name =
-          parsed.name ||
-          parsed.fullName ||
-          parsed.displayName ||
-          parsed.firstName ||
-          parsed.email ||
-          'Member'
-        return {
-          name,
-          email: parsed.email || '',
-        }
-      }
-      if (typeof parsed === 'string' && parsed.trim()) {
-        return { name: parsed.trim(), email: '' }
-      }
-    } catch {
-      const raw = window.localStorage.getItem(key)
-      if (raw && raw.trim()) {
-        return { name: raw.trim(), email: '' }
-      }
-    }
-  }
   return { name: 'Member', email: '' }
 }
 
@@ -89,6 +57,7 @@ function getInitials(name = '') {
 }
 
 // Keep avatar IDs stable so existing saved selections continue to work.
+// note to devs: if adding a picture to your selection, you need to change avatarImages.js also, pls
 const avatarOptions = [
   // Dylan's collection
   { id: 'fox', label: 'Car', image: '/avatars/dylan/car.jpg' },
@@ -102,17 +71,18 @@ const avatarOptions = [
   { id: 'rabbit', label: 'Hay', image: '/avatars/raina/hay.png' },
   { id: 'penguin', label: 'Horse', image: '/avatars/raina/horse.png' },
 
-  // Aarav's collection
-  { id: 'owl', label: 'Owl', emoji: '🦉' },
-  { id: 'lion', label: 'Lion', emoji: '🦁' },
-  { id: 'dog', label: 'Dog', emoji: '🐶' },
-  { id: 'cat', label: 'Cat', emoji: '🐱' },
+    // Aarav's collection
+  { id: 'owl', label: 'Aarav 1', image: '/avatars/aarav/img1.jpg' },
+  { id: 'lion', label: 'Aarav 2', image: '/avatars/aarav/img2.jpeg' },
+  { id: 'dog', label: 'Aarav 3', image: '/avatars/aarav/img3.jpeg' },
+  { id: 'cat', label: 'Aarav 4', image: '/avatars/aarav/img4.jpeg' },
+  
 
   // Hunter's collection
-  { id: 'monkey', label: 'Monkey', emoji: '🐵' },
-  { id: 'unicorn', label: 'Unicorn', emoji: '🦄' },
-  { id: 'dragon', label: 'Dragon', emoji: '🐲' },
-  { id: 'whale', label: 'Whale', emoji: '🐳' },
+  { id: 'black', label: 'Black', image: '/avatars/hunter/black.jpg' },
+  { id: 'grass', label: 'Grass', image: '/avatars/hunter/grass.jpg' },
+  { id: 'ilia', label: 'Ilia', image: '/avatars/hunter/ilia.jpg' },
+  { id: 'IMG_3741', label: 'IMG_3741', image: '/avatars/hunter/IMG_3741.jpg' },
 ]
 
 const developerCollections = [
@@ -153,21 +123,14 @@ function ProfilePage() {
 
     async function handleLogout() {
       try {
-        const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '')
-        if (apiBaseUrl) {
-          await fetch(`${apiBaseUrl}/api/auth/logout`, {
-            method: 'POST',
-            credentials: 'include',
-          })
+        if (isBackendConfigured()) {
+          await apiRequest('/api/auth/logout', { method: 'POST' })
         }
       } catch {
         // Clear local session state even if the network call fails
       } finally {
-        for (const key of USER_STORAGE_KEYS) {
-          window.localStorage.removeItem(key)
-        }
-        window.localStorage.removeItem('stretchmaster-username')
-        window.localStorage.removeItem('stretchmaster-avatar')
+        clearSessionToken()
+        window.localStorage.removeItem(USER_STORAGE_KEY)
         setUser({ name: 'Member', email: '' })
         setUsername('')
         setAvatarId('')
@@ -175,16 +138,15 @@ function ProfilePage() {
       }
     }
 
-  // Temporary browser-only storage until Google OAuth and the database are connected.
   const [username, setUsername] = useState(
-    () => window.localStorage.getItem('stretchmaster-username') || '',
+    () => readCurrentUser()?.firstName || '',
   )
   const [usernamePool, setUsernamePool] = useState(createUsernamePool)
   const [usernameIndex, setUsernameIndex] = useState(0)
   const suggestedUsername = usernamePool[usernameIndex]
   const [draftAvatarId, setDraftAvatarId] = useState('')
   const [avatarId, setAvatarId] = useState(
-    () => window.localStorage.getItem('stretchmaster-avatar') || '',
+    () => readCurrentUser()?.avatarId || '',
   )
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false)
   const [usernameConfirmOpen, setUsernameConfirmOpen] = useState(false)
@@ -207,13 +169,21 @@ function ProfilePage() {
   function confirmUsername() {
     setUsernameConfirmOpen(false)
     setUsernameEditing(false)
-    window.localStorage.setItem('stretchmaster-username', suggestedUsername)
     setUsername(suggestedUsername)
     const updatedUser = saveCurrentUser({
       name: suggestedUsername,
+      firstName: suggestedUsername,
       displayName: suggestedUsername,
     })
     if (updatedUser) setUser(updatedUser)
+    if (isBackendConfigured()) {
+      void apiRequest('/api/profile', {
+        method: 'PATCH',
+        body: { firstName: suggestedUsername },
+      }).catch((error) => {
+        console.error('Unable to sync username to backend.', error)
+      })
+    }
   }
 
   function openAvatarPicker() {
@@ -224,11 +194,21 @@ function ProfilePage() {
   function chooseAvatar(id) {
     const avatar = avatarOptions.find((option) => option.id === id)
     if (!avatar) return
-    window.localStorage.setItem('stretchmaster-avatar', id)
     setAvatarId(id)
     // share selected profile image with club leaderboard entries
-    const updatedUser = saveCurrentUser({ profilePicture: avatar.image ?? '' })
+    const updatedUser = saveCurrentUser({
+      avatarId: id,
+      profilePicture: avatar.image ?? '',
+    })
     if (updatedUser) setUser(updatedUser)
+    if (isBackendConfigured()) {
+      void apiRequest('/api/profile', {
+        method: 'PATCH',
+        body: { avatarId: id },
+      }).catch((error) => {
+        console.error('Unable to sync avatar to backend.', error)
+      })
+    }
     // share selected profile image with club leaderboard entries
     setAvatarPickerOpen(false)
   }
@@ -250,6 +230,100 @@ function ProfilePage() {
 
     window.addEventListener('storage', syncFromStorage)
     return () => window.removeEventListener('storage', syncFromStorage)
+  }, [])
+
+  useEffect(() => {
+    if (!isBackendConfigured()) return undefined
+    let isCancelled = false
+
+    async function loadProfileFromBackend() {
+      try {
+        const [meData, sessionsData, progressData] = await Promise.all([
+          apiRequest('/api/auth/me').catch(() => null),
+          apiRequest('/api/sessions').catch(() => null),
+          apiRequest('/api/lessons/progress').catch(() => null),
+        ])
+        if (isCancelled) return
+
+        if (meData?.user) {
+          const remoteUser = meData.user
+          const matchedAvatar = avatarOptions.find((opt) => opt.id === remoteUser.avatarId)
+          if (remoteUser.firstName) {
+            setUsername(remoteUser.firstName)
+          }
+          if (remoteUser.avatarId) {
+            setAvatarId(remoteUser.avatarId)
+          }
+          const synced = saveCurrentUser({
+            id: remoteUser.id,
+            email: remoteUser.email,
+            firstName: remoteUser.firstName ?? undefined,
+            name: remoteUser.firstName ?? remoteUser.email,
+            avatarId: remoteUser.avatarId ?? undefined,
+            ...(matchedAvatar?.image ? { profilePicture: matchedAvatar.image } : {}),
+            totalMinutes: remoteUser.totalMinutes,
+            streakDays: remoteUser.streakDays,
+            lastActiveDate: remoteUser.lastActiveDate,
+          })
+          if (synced) setUser(synced)
+        }
+
+        if (Array.isArray(sessionsData?.sessions) && sessionsData.sessions.length > 0) {
+          setSessionLogs((prev) => {
+            const existingStartTimes = new Set(prev.map((log) => log.startedAt))
+            const remoteLogs = sessionsData.sessions
+              .filter((s) => !existingStartTimes.has(s.startedAt))
+              .map((s) => {
+                const endedAt = s.endedAt || s.startedAt
+                const totalActiveHoldMs = (s.lessons || []).reduce(
+                  (sum, l) => sum + (Number(l.holdSeconds) || 0) * 1000,
+                  0
+                )
+                return {
+                  id: `db-session-${s.id}`,
+                  title: s.title,
+                  startedAt: s.startedAt,
+                  completedAt: endedAt,
+                  dateKey: String(endedAt).slice(0, 10),
+                  totalActiveHoldMs,
+                  lessons: (s.lessons || []).map((l) => ({
+                    id: l.lessonId,
+                    title: l.lessonId.replace(/[-_]/g, ' '),
+                    totalHoldMs: (Number(l.holdSeconds) || 0) * 1000,
+                    status: l.completed ? 'complete' : 'incomplete',
+                    completedAt: endedAt,
+                  })),
+                }
+              })
+            return remoteLogs.length > 0 ? [...prev, ...remoteLogs] : prev
+          })
+        }
+
+        if (Array.isArray(progressData?.completions) && progressData.completions.length > 0) {
+          setStoredLessons((prev) => {
+            const next = { ...prev }
+            for (const c of progressData.completions) {
+              if (!next[c.lessonId]) {
+                next[c.lessonId] = {
+                  id: c.lessonId,
+                  totalHoldMs: (Number(c.holdSeconds) || 0) * 1000,
+                  status: 'complete',
+                  completedAt: c.completedAt,
+                }
+              }
+            }
+            return next
+          })
+        }
+      } catch (error) {
+        console.error('Unable to load profile data from backend.', error)
+      }
+    }
+
+    void loadProfileFromBackend()
+    return () => {
+      isCancelled = true
+    }
   }, [])
 
   const recordedLessons = Object.entries(storedLessons)
@@ -411,16 +485,6 @@ function ProfilePage() {
                 <span className="profile-member-label">Tap the pencil to shuffle &amp; confirm your username</span>
               )}
             </>
-          )}
-
-          {!avatarId && (
-            <button
-              type="button"
-              className="profile-avatar-prompt"
-              onClick={openAvatarPicker}
-            >
-              Choose your profile picture
-            </button>
           )}
         </div>
 
