@@ -114,8 +114,10 @@ function ProfileLessonProgress({ lessons: propLessons }) {
 
             const isComplete =
               lesson.status === 'complete' || (!lesson.status && score === 100)
-            const badgeText =
-              lesson.status === 'incomplete'
+            const isAlmostComplete = lesson.status === 'almost-complete'
+            const badgeText = isAlmostComplete
+              ? 'Almost complete'
+              : lesson.status === 'incomplete'
                 ? 'Incomplete'
                 : isComplete
                   ? 'Complete'
@@ -125,7 +127,11 @@ function ProfileLessonProgress({ lessons: propLessons }) {
               <article className="profile-card" key={lesson.id}>
                 <span
                   className={`profile-badge ${
-                    isComplete ? 'profile-badge-complete' : ''
+                    isComplete
+                      ? 'profile-badge-complete'
+                      : isAlmostComplete
+                        ? 'profile-badge-almost'
+                        : ''
                   }`}
                 >
                   {badgeText}

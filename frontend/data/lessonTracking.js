@@ -265,6 +265,12 @@ export function computeWeeklyReport(goalState, sessionLogs, todayKey = getLocalD
       dayBucket.activeHoldMs += safeHoldMs
 
       const isComplete = lesson.status === 'complete'
+      const normalizedStatus =
+        lesson.status === 'complete'
+          ? 'complete'
+          : lesson.status === 'almost-complete'
+            ? 'almost-complete'
+            : 'incomplete'
       if (isComplete) {
         completedLessonsCount += 1
         dayBucket.completedLessonsCount += 1
@@ -275,7 +281,7 @@ export function computeWeeklyReport(goalState, sessionLogs, todayKey = getLocalD
 
       dayBucket.lessons.push({
         title: lesson.title || lesson.id || 'Stretch Lesson',
-        status: isComplete ? 'complete' : 'incomplete',
+        status: normalizedStatus,
         durationSeconds: Number(lesson.durationSeconds) || 0,
         totalHoldMs: safeHoldMs,
         completedAt: lesson.completedAt || session.completedAt || '',

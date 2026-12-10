@@ -63,6 +63,7 @@
 }
 
 .camera-placeholder {
+  position: relative;
   width: 100%;
   height: 100%;
   background: #111;
@@ -78,6 +79,20 @@
 .home-container--active .camera-controls {
   right: 16px;
   bottom: 16px;
+}
+
+/* Slight green tint on the camera feed when in target hold pose */
+.home-container--on-target .camera-placeholder {
+  box-shadow: inset 0 0 0 4px rgba(34, 197, 94, 0.85);
+}
+
+.home-container--on-target .camera-placeholder::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(22, 163, 74, 0.2);
+  pointer-events: none;
+  z-index: 4;
 }
 
 /* Lesson selector cards */
@@ -506,16 +521,23 @@
 
 /* Progress sidebar items */
 .progress-item {
+  position: relative;
   padding: 10px;
   border-radius: 10px;
-  background: #f8fafc;
+  background-color: #f8fafc;
+  background-image: linear-gradient(
+    90deg,
+    rgba(34, 139, 34, 0.22) var(--progress-fill, 0%),
+    transparent var(--progress-fill, 0%)
+  );
   border: 1px solid #e2e8f0;
   text-align: left;
+  transition: background-image 0.15s ease, border-color 0.15s ease;
 }
 
 .progress-item.is-live {
-  border-color: #7c3aed;
-  background: #f5f3ff;
+  border-color: #228b22;
+  background-color: #f4fbf4;
 }
 
 .progress-item-header {

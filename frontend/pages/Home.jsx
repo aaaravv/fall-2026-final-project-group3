@@ -189,11 +189,12 @@ function Home() {
         )
       )
 
-      const metCompleteThreshold = endedEarly
-        ? stats.totalHoldMs >= Math.min(durationMs * 0.5, 8000) || completionPct >= 60
-        : stats.totalHoldMs >= 1500 || stats.onTargetHoldMs >= 500 || completionPct >= 40
-
-      const status = metCompleteThreshold ? 'complete' : 'incomplete'
+      const metComplete = stats.onTargetHoldMs >= 10_000
+      const status = metComplete
+        ? 'complete'
+        : stats.onTargetHoldMs >= 100
+          ? 'almost-complete'
+          : 'incomplete'
       const completedAt = new Date().toISOString()
 
       const lessonRecord = {
@@ -421,7 +422,7 @@ function Home() {
     <main
       className={`home-container ${
         activeLesson ? 'home-container--active' : ''
-      }`}
+      } ${activeLesson && liveStatus.isOnTarget ? 'home-container--on-target' : ''}`}
     >
       {/* Left Arrow to Clubs */}
       <Link
@@ -771,17 +772,42 @@ function Home() {
           {STRETCH_LESSONS.map((lesson) => {
             const isActive = activeLesson?.id === lesson.id
             const result = lessonResults[lesson.id]
+            const liveFillPct = Math.min(
+              100,
+              Math.round((liveStatus.onTargetHoldMs / 10_000) * 100)
+            )
+            const savedFillPct = result
+              ? Math.max(
+                  0,
+                  Math.min(
+                    100,
+                    Math.round(
+                      result.onTargetHoldMs != null
+                        ? (result.onTargetHoldMs / 10_000) * 100
+                        : result.completionPct || 0
+                    )
+                  )
+                )
+              : 0
+            const fillPct = isActive ? liveFillPct : savedFillPct
+            const statusLabel =
+              result?.status === 'complete'
+                ? 'Complete'
+                : result?.status === 'almost-complete'
+                  ? 'Almost complete'
+                  : 'Incomplete'
 
             return (
               <div
                 key={lesson.id}
                 className={`progress-item ${isActive ? 'is-live' : ''}`}
+                style={{ '--progress-fill': `${fillPct}%` }}
               >
                 <div className="progress-item-header">
                   <strong>{lesson.title}</strong>
                   <span>
                     {isActive
-                      ? `${liveStatus.proximity}%`
+                      ? `${liveFillPct}%`
                       : result
                         ? `${result.completionPct}%`
                         : '—'}
@@ -797,8 +823,7 @@ function Home() {
                   </p>
                 ) : result ? (
                   <p className="progress-item-detail">
-                    {result.status === 'complete' ? 'Complete' : 'Incomplete'} •
-                    Closest: {result.peakProximity}% • Hold:{' '}
+                    {statusLabel} • Closest: {result.peakProximity}% • Hold:{' '}
                     {formatSeconds(result.totalHoldMs)}
                   </p>
                 ) : (

@@ -3,6 +3,7 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './OnboardingFlow.css';
 import { getSessionToken, setSessionToken } from '../data/api';
+import { createUsernamePool } from '../data/userGenerator';
 
 const runtimeEnv = (globalThis as typeof globalThis & {
     process?: { env?: Record<string, string | undefined> };
@@ -23,7 +24,6 @@ function saveCurrentUser(userData: { firstName?: string }) {
         const nextUser = {
             ...existing,
             ...(userData.firstName !== undefined ? { firstName: userData.firstName, name: userData.firstName } : {}),
-            ...(userData.firstName !== undefined ? { firstName: userData.firstName } : {}),
         };
         window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
     } catch {
@@ -69,6 +69,22 @@ const OnboardingFlow = () => {
     const [formData, setFormData] = useState({
         firstName: ''
     });
+    const [usernamePool, setUsernamePool] = useState<string[]>(createUsernamePool);
+    const [usernameIndex, setUsernameIndex] = useState(0);
+    const generatedUsername = usernamePool[usernameIndex] || 'StretchMaster';
+
+    const shuffleUsername = () => {
+        if (usernameIndex + 1 < usernamePool.length) {
+            setUsernameIndex(usernameIndex + 1);
+        } else {
+            const nextPool = createUsernamePool();
+            if (nextPool[0] === generatedUsername && nextPool.length > 1) {
+                [nextPool[0], nextPool[1]] = [nextPool[1], nextPool[0]];
+            }
+            setUsernamePool(nextPool);
+            setUsernameIndex(0);
+        }
+    };
 
     // Check if the user already has an active session
     useEffect(() => {
@@ -262,7 +278,7 @@ const OnboardingFlow = () => {
                     ...(token ? { Authorization: `Bearer ${token}` } : {})
                 },
                 body: JSON.stringify({
-                    firstName: formData.firstName
+                    firstName: generatedUsername
                 })
             });
 
@@ -280,7 +296,7 @@ const OnboardingFlow = () => {
             }
 
             saveCurrentUser({
-                firstName: formData.firstName,
+                firstName: generatedUsername,
             });
             setStep('complete');
         } catch (error) {
@@ -322,6 +338,21 @@ const OnboardingFlow = () => {
                     <form onSubmit={handleProfileSubmit} className="step-container">
                         <h2>Tell us about yourself</h2>
                         <p className="step-desc">Let's get your info down queen</p>
+                        {/* Username generator */}
+                        <div className="input-group">
+                            <label>Username</label>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '10px 12px', borderRadius: '10px', border: '1px solid #d8d2f4', background: '#f7f5ff' }}>
+                                <strong style={{ color: '#4338ca' }}>{generatedUsername}</strong>
+                                <button
+                                    type="button"
+                                    onClick={shuffleUsername}
+                                    style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #d8d2f4', background: '#eeebff', color: '#4338ca', fontWeight: 600, cursor: 'pointer' }}
+                                >
+                                    Shuffle
+                                </button>
+                            </div>
+                        </div>
+
                         {/* Name input field */}
                         <div className="input-group">
                             <label>Name</label>
