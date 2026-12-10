@@ -205,7 +205,6 @@ function ProfilePage() {
   }
 
   function confirmUsername() {
-    if (username) return
     setUsernameConfirmOpen(false)
     setUsernameEditing(false)
     window.localStorage.setItem('stretchmaster-username', suggestedUsername)
@@ -215,7 +214,6 @@ function ProfilePage() {
       displayName: suggestedUsername,
     })
     if (updatedUser) setUser(updatedUser)
-    openAvatarPicker()
   }
 
   function openAvatarPicker() {
@@ -319,10 +317,10 @@ function ProfilePage() {
         <p>Keep track of your stretch lessons, hold time, and weekly progress.</p>
       </header>
 
-      {usernameConfirmOpen && !username && (
+      {usernameConfirmOpen && (
         <ProfileDialog titleId="username-confirm-title" onClose={() => setUsernameConfirmOpen(false)}>
-          <h2 id="username-confirm-title">Keep this username?</h2>
-          <p>You are about to confirm <strong>{suggestedUsername}</strong>. You cannot change it later.</p>
+          <h2 id="username-confirm-title">Use this username?</h2>
+          <p>You are about to update your username to <strong>{suggestedUsername}</strong>. You can change it again anytime.</p>
           <div className="username-actions profile-avatar-actions">
             <button type="button" className="username-regenerate" onClick={() => setUsernameConfirmOpen(false)}>Go back</button>
             <button type="button" className="username-confirm" onClick={confirmUsername}>Confirm username</button>
@@ -354,7 +352,7 @@ function ProfilePage() {
         </div>
 
         <div className="profile-identity-details">
-          {!username && usernameEditing ? (
+          {usernameEditing ? (
             <div className="inline-username-shuffler" aria-live="polite">
               <div className="inline-username-box">
                 <strong key={suggestedUsername} className="username-animated">
@@ -385,24 +383,22 @@ function ProfilePage() {
                 </div>
               </div>
               <p className="profile-storage-note">
-                Shuffle as many times as you want. Once you confirm changes, you can never edit your username again.
+                Shuffle to pick a new username. You can change your username again anytime.
               </p>
             </div>
           ) : (
             <>
               <div className="profile-name-row">
                 <h2>{username || suggestedUsername}</h2>
-                {!username && (
-                  <button
-                    type="button"
-                    className="profile-username-edit"
-                    aria-label="Edit username"
-                    title="Choose and shuffle your username"
-                    onClick={() => setUsernameEditing(true)}
-                  >
-                    ✎
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="profile-username-edit"
+                  aria-label="Edit username"
+                  title="Shuffle and change your username"
+                  onClick={() => setUsernameEditing(true)}
+                >
+                  ✎
+                </button>
               </div>
               <p>
                 {user.email
@@ -410,7 +406,7 @@ function ProfilePage() {
                   : 'Your stretching progress, all in one place.'}
               </p>
               {username ? (
-                <span className="profile-member-label">StretchMaster member · Username confirmed</span>
+                <span className="profile-member-label">StretchMaster member · Tap the pencil to change username</span>
               ) : (
                 <span className="profile-member-label">Tap the pencil to shuffle &amp; confirm your username</span>
               )}

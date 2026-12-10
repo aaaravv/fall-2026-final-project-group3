@@ -1,6 +1,9 @@
 const React = require('react') as typeof import('react');
 const { useCallback, useEffect, useRef, useState } = React;
 const { useNavigate } = require('react-router-dom') as typeof import('react-router-dom');
+const { createUsernamePool } = require('../data/userGenerator') as {
+    createUsernamePool: () => string[];
+};
 // @ts-ignore CSS imports are handled by the bundler.
 require('./OnboardingFlow.css');
 
@@ -69,6 +72,22 @@ const OnboardingFlow = () => {
         firstName: '',
         stretchability: '3'
     });
+    const [usernamePool, setUsernamePool] = useState<string[]>(createUsernamePool);
+    const [usernameIndex, setUsernameIndex] = useState(0);
+    const generatedUsername = usernamePool[usernameIndex] || 'StretchMaster';
+
+    const shuffleUsername = () => {
+        if (usernameIndex + 1 < usernamePool.length) {
+            setUsernameIndex(usernameIndex + 1);
+        } else {
+            const nextPool = createUsernamePool();
+            if (nextPool[0] === generatedUsername && nextPool.length > 1) {
+                [nextPool[0], nextPool[1]] = [nextPool[1], nextPool[0]];
+            }
+            setUsernamePool(nextPool);
+            setUsernameIndex(0);
+        }
+    };
 
     // Check if the user already has an active session
     useEffect(() => {
@@ -274,8 +293,14 @@ const OnboardingFlow = () => {
                 throw new Error(message);
             }
 
+            const chosenName = formData.firstName.trim() || generatedUsername;
+            try {
+                window.localStorage.setItem('stretchmaster-username', generatedUsername);
+            } catch {
+                // Ignore storage errors
+            }
             saveCurrentUser({
-                firstName: formData.firstName,
+                firstName: chosenName,
                 stretchability: formData.stretchability,
             });
             setStep('complete');
@@ -318,6 +343,21 @@ const OnboardingFlow = () => {
                     <form onSubmit={handleProfileSubmit} className="step-container">
                         <h2>Tell us about yourself</h2>
                         <p className="step-desc">Let's get your info down queen</p>
+                        {/* Username generator */}
+                        <div className="input-group">
+                            <label>Username</label>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '10px 12px', borderRadius: '10px', border: '1px solid #d8d2f4', background: '#f7f5ff' }}>
+                                <strong style={{ color: '#4338ca' }}>{generatedUsername}</strong>
+                                <button
+                                    type="button"
+                                    onClick={shuffleUsername}
+                                    style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #d8d2f4', background: '#eeebff', color: '#4338ca', fontWeight: 600, cursor: 'pointer' }}
+                                >
+                                    Shuffle
+                                </button>
+                            </div>
+                        </div>
+
                         {/* Name input field */}
                         <div className="input-group">
                             <label>Name</label>
