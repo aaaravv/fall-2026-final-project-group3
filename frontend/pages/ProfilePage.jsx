@@ -71,11 +71,12 @@ const avatarOptions = [
   { id: 'rabbit', label: 'Hay', image: '/avatars/raina/hay.png' },
   { id: 'penguin', label: 'Horse', image: '/avatars/raina/horse.png' },
 
-  // Aarav's collection
-  { id: 'owl', label: 'Owl', emoji: '🦉' },
-  { id: 'lion', label: 'Lion', emoji: '🦁' },
-  { id: 'dog', label: 'Dog', emoji: '🐶' },
-  { id: 'cat', label: 'Cat', emoji: '🐱' },
+    // Aarav's collection
+  { id: 'owl', label: 'Aarav 1', image: '/avatars/aarav/img1.jpg' },
+  { id: 'lion', label: 'Aarav 2', image: '/avatars/aarav/img2.jpeg' },
+  { id: 'dog', label: 'Aarav 3', image: '/avatars/aarav/img3.jpeg' },
+  { id: 'cat', label: 'Aarav 4', image: '/avatars/aarav/img4.jpeg' },
+  
 
   // Hunter's collection
   { id: 'black', label: 'Black', image: '/avatars/hunter/black.jpg' },
@@ -488,16 +489,6 @@ function ProfilePage() {
                 <span className="profile-member-label">Tap the pencil to shuffle &amp; confirm your username</span>
               )}
             </>
-          )}
-
-          {!avatarId && (
-            <button
-              type="button"
-              className="profile-avatar-prompt"
-              onClick={openAvatarPicker}
-            >
-              Choose your profile picture
-            </button>
           )}
         </div>
 
