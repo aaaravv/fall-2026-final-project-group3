@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Leaderboard } from '../Components/Leaderboard'
 import { apiRequest, isBackendConfigured } from '../data/api'
+import { getAvatarImageById } from '../data/avatarImages'
 import { getCurrentUserId, readCurrentUser } from '../data/currentUser'
 
 function LeaderboardPage() {
@@ -43,7 +44,20 @@ function LeaderboardPage() {
       </label>
       {error && <p role="alert">{error}</p>}
       <Leaderboard
-        leaderboardData={leaderboardData}
+        leaderboardData={leaderboardData.map((player) => {
+          const isCurrentUser =
+            (profileId && player.userId === profileId) ||
+            (!player.userId && player.name === profileName)
+          return {
+            ...player,
+            profilePicture:
+              (isCurrentUser && profile.profilePicture) ||
+              (isCurrentUser && getAvatarImageById(profile.avatarId)) ||
+              player.profilePicture ||
+              getAvatarImageById(player.avatarId) ||
+              '',
+          }
+        })}
         currentUser={profileName}
         currentUserId={profileId}
       />
