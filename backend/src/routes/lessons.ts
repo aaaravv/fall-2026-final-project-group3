@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Kysely } from 'kysely';
 import type { Database } from '../database.types.js';
+import { getEasternDateKey } from '../dateUtils.js';
 import { requireAuthenticatedUser } from '../authMiddleware.js';
 import { evaluateProgress } from '../progressHandler.js';
 
@@ -81,10 +82,10 @@ export function createLessonsRouter(db: Kysely<Database>, isProduction: boolean)
                 return;
             }
 
-            const todayUtc = new Date().toISOString().slice(0, 10);
+            const todayEst = getEasternDateKey();
             const addedMinutes = Math.max(1, Math.round(holdSeconds / 60));
             const nextTotalMinutes = user.totalMinutes + addedMinutes;
-            const nextStreakDays = computeNextStreak(user.lastActiveDate, user.streakDays, todayUtc);
+            const nextStreakDays = computeNextStreak(user.lastActiveDate, user.streakDays, todayEst);
             const mobilityLevel = 1;
 
             const result = await db.transaction().execute(async (trx) => {
@@ -93,7 +94,7 @@ export function createLessonsRouter(db: Kysely<Database>, isProduction: boolean)
                     .set({
                         total_minutes: nextTotalMinutes,
                         streak_days: nextStreakDays,
-                        last_active_date: todayUtc
+                        last_active_date: todayEst
                     })
                     .where('id', '=', user.id)
                     .execute();
@@ -121,7 +122,7 @@ export function createLessonsRouter(db: Kysely<Database>, isProduction: boolean)
                 stats: {
                     totalMinutes: nextTotalMinutes,
                     streakDays: nextStreakDays,
-                    lastActiveDate: todayUtc
+                    lastActiveDate: todayEst
                 },
                 newlyUnlocked: result.newlyUnlocked
             });

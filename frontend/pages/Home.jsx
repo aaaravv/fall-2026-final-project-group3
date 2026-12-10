@@ -9,6 +9,7 @@ import {
 } from '../data/stretchLessons'
 import {
   appendSessionLog,
+  getEasternDateKey,
   getLocalDateKey,
   readStoredLessons,
   saveStoredLessons,
@@ -78,7 +79,7 @@ function recordStretchingDay() {
   const user = readCurrentUser()
   if (!user) return
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = getEasternDateKey()
   if (user.lastActiveDate === today) return
 
   const previousDate = user.lastActiveDate

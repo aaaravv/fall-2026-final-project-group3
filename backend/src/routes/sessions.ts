@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Kysely } from 'kysely';
 import type { Database } from '../database.types.js';
+import { getEasternDateKey } from '../dateUtils.js';
 import { requireAuthenticatedUser } from '../authMiddleware.js';
 
 interface SessionLessonInput {
@@ -105,7 +106,7 @@ export function createSessionsRouter(db: Kysely<Database>, isProduction: boolean
                     ? new Date(body.endedAt)
                     : new Date();
 
-            const datePrefix = endedAt.toISOString().slice(0, 10);
+            const datePrefix = getEasternDateKey(endedAt);
 
             const created = await db.transaction().execute(async (trx) => {
                 const inserted = await trx

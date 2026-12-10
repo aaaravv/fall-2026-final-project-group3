@@ -5,6 +5,19 @@ export const SESSION_LOGS_STORAGE_KEY = 'stretchmaster_session_logs_v1'
 export const WEEKLY_GOAL_STORAGE_KEY = 'stretchmaster_weekly_goal_v1'
 export const PAST_WEEKLY_REPORTS_KEY = 'stretchmaster_past_weekly_reports_v1'
 
+const easternDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/New_York',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+export function getEasternDateKey(dateInput = new Date()) {
+  const date = dateInput instanceof Date ? dateInput : new Date(dateInput)
+  if (Number.isNaN(date.getTime())) return ''
+  return easternDateFormatter.format(date)
+}
+
 export function getLocalDateKey(dateInput = new Date()) {
   const date = dateInput instanceof Date ? dateInput : new Date(dateInput)
   if (Number.isNaN(date.getTime())) return ''
