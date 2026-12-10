@@ -227,6 +227,11 @@
   color: #226747;
 }
 
+.profile-badge-almost {
+  background: #fef3c7;
+  color: #92400e;
+}
+
 .profile-page .profile-program-name {
   margin-top: 16px;
 }
@@ -724,6 +729,11 @@
 .profile-mini-status.is-complete {
   background: #e1f4eb;
   color: #226747;
+}
+
+.profile-mini-status.is-almost-complete {
+  background: #fef3c7;
+  color: #92400e;
 }
 
 .profile-mini-status.is-incomplete {

@@ -38,6 +38,32 @@ export const STRETCH_LESSONS = [
     toleranceDeg: 15,
     targetHoldSeconds: 15,
   },
+  {
+    id: 'cobra-stretch',
+    title: 'Cobra Stretch',
+    cue: 'Lie face down, press your palms into the mat, and lift your chest while keeping your hips grounded.',
+    image: '/stretches/cobra-stretch.jpg',
+    // Shoulder -> Hip -> Knee (right side, with left-side fallback)
+    landmarks: [12, 24, 26],
+    altLandmarks: [11, 23, 25],
+    startAngle: 175,
+    targetAngle: 120,
+    toleranceDeg: 15,
+    targetHoldSeconds: 20,
+  },
+  {
+    id: 'low-lunge',
+    title: 'Low Lunge',
+    cue: 'Step one foot forward with your front knee bent at 90° and reach both arms straight overhead.',
+    image: '/stretches/low-lunge.jpg',
+    // Hip -> Knee -> Ankle (right side, with left-side fallback)
+    landmarks: [24, 26, 28],
+    altLandmarks: [23, 25, 27],
+    startAngle: 170,
+    targetAngle: 90,
+    toleranceDeg: 15,
+    targetHoldSeconds: 20,
+  },
 ]
 
 export const PACK_DURATION_OPTIONS = [15, 30, 45, 60, 75]

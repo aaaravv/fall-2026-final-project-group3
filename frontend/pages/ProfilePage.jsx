@@ -591,11 +591,11 @@ function ProfilePage() {
                             {day.lessons.map((item, idx) => (
                               <li key={`${day.dateKey}-${idx}`}>
                                 <span
-                                  className={`profile-mini-status ${
-                                    item.status === 'complete' ? 'is-complete' : 'is-incomplete'
-                                  }`}
+                                  className={`profile-mini-status is-${item.status}`}
                                 >
-                                  {item.status}
+                                  {item.status === 'almost-complete'
+                                    ? 'Almost complete'
+                                    : item.status}
                                 </span>{' '}
                                 {item.title}
                                 {item.completedAt ? ` (${formatTimeOfDay(item.completedAt)})` : ''}
@@ -698,11 +698,11 @@ function ProfilePage() {
                             {day.lessons.map((item, idx) => (
                               <li key={`${day.dateKey}-${idx}`}>
                                 <span
-                                  className={`profile-mini-status ${
-                                    item.status === 'complete' ? 'is-complete' : 'is-incomplete'
-                                  }`}
+                                  className={`profile-mini-status is-${item.status}`}
                                 >
-                                  {item.status}
+                                  {item.status === 'almost-complete'
+                                    ? 'Almost complete'
+                                    : item.status}
                                 </span>{' '}
                                 {item.title}
                                 {item.completedAt ? ` (${formatTimeOfDay(item.completedAt)})` : ''}
